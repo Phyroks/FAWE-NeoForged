@@ -29,6 +29,11 @@ repositories {
 // mod-callback pass (NeoForgeBlockCallbacks). Not part of the FAWE jar.
 val devprobe: SourceSet = sourceSets.create("devprobe")
 
+dependencies {
+    // /faweprobe stress drives FAWE edit sessions from several threads through the WorldEdit API
+    "devprobeCompileOnly"(project(":worldedit-core"))
+}
+
 neoForge {
     version = neoForgeVersion
     addModdingDependenciesTo(devprobe)

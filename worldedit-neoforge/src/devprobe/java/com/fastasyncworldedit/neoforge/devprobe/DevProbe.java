@@ -1,5 +1,6 @@
 package com.fastasyncworldedit.neoforge.devprobe;
 
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
@@ -30,6 +31,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Mod("fawe_devprobe")
 public final class DevProbe {
 
+    static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+
     static final AtomicInteger PLACED = new AtomicInteger();
     static final AtomicInteger REMOVED = new AtomicInteger();
     static final AtomicInteger LOADED = new AtomicInteger();
@@ -51,6 +54,7 @@ public final class DevProbe {
         BLOCKS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
         NeoForge.EVENT_BUS.addListener(DevProbe::registerCommands);
+        NeoForge.EVENT_BUS.addListener(Stress::onLevelTick);
     }
 
     private static void registerCommands(RegisterCommandsEvent event) {
@@ -70,6 +74,22 @@ public final class DevProbe {
                     ctx.getSource().sendSuccess(() -> Component.literal("reset"), false);
                     return 1;
                 }))
+                .then(Commands.literal("stresscheck").executes(ctx -> {
+                    String result = Stress.check(ctx.getSource().getServer().overworld());
+                    ctx.getSource().sendSuccess(() -> Component.literal(result), false);
+                    return 1;
+                }))
+                .then(Commands.literal("stress")
+                        .then(Commands.argument("threads", IntegerArgumentType.integer(1, 64))
+                                .then(Commands.argument("rounds", IntegerArgumentType.integer(1, 10000))
+                                        .executes(ctx -> {
+                                            int threads = IntegerArgumentType.getInteger(ctx, "threads");
+                                            int rounds = IntegerArgumentType.getInteger(ctx, "rounds");
+                                            Stress.run(ctx.getSource().getServer().overworld(), threads, rounds,
+                                                    result -> LOGGER.info("faweprobe {}", result));
+                                            ctx.getSource().sendSuccess(() -> Component.literal("stress started"), false);
+                                            return 1;
+                                        }))))
                 .then(Commands.literal("listen").then(Commands.argument("pos", BlockPosArgument.blockPos())
                         .executes(ctx -> {
                             BlockPos pos = BlockPosArgument.getBlockPos(ctx, "pos");
