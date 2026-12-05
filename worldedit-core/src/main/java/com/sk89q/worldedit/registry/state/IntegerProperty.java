@@ -32,12 +32,12 @@ public class IntegerProperty extends AbstractProperty<Integer> {
     //FAWE end
 
     public IntegerProperty(final String name, final List<Integer> values) {
-        this(name, values, 0);
+        this(name, values, 0, false);
     }
 
     //FAWE start
-    private IntegerProperty(final String name, final List<Integer> values, int bitOffset) {
-        super(name, values, bitOffset);
+    private IntegerProperty(final String name, final List<Integer> values, int bitOffset, boolean compact) {
+        super(name, values, bitOffset, compact);
         int max = Collections.max(values);
         this.map = new int[max + 1];
         for (int i = 0; i < values.size(); i++) {
@@ -47,7 +47,12 @@ public class IntegerProperty extends AbstractProperty<Integer> {
 
     @Override
     public IntegerProperty withOffset(int bitOffset) {
-        return new IntegerProperty(getName(), getValues(), bitOffset);
+        return new IntegerProperty(getName(), getValues(), bitOffset, false);
+    }
+
+    @Override
+    public IntegerProperty withOffset(int bitOffset, boolean compact) {
+        return new IntegerProperty(getName(), getValues(), bitOffset, compact);
     }
 
     @Override
