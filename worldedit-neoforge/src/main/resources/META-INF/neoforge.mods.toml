@@ -1,0 +1,26 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "GPL-3.0"
+issueTrackerURL = "https://github.com/IntellectualSites/FastAsyncWorldEdit/issues"
+
+[[mods]]
+modId = "fastasyncworldedit"
+version = "${version}"
+displayName = "FastAsyncWorldEdit"
+description = "Blazingly fast world manipulation for builders, large networks and developers."
+# Server-only mod: clients without FAWE may join.
+displayTest = "IGNORE_ALL_VERSION"
+
+[[dependencies.fastasyncworldedit]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neoForgeVersion},)"
+ordering = "NONE"
+side = "SERVER"
+
+[[dependencies.fastasyncworldedit]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraftVersion}]"
+ordering = "NONE"
+side = "SERVER"
