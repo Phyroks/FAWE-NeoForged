@@ -26,9 +26,35 @@ final class PermTest {
     private PermTest() {
     }
 
+    static final GameProfile PROFILE = new GameProfile(UUID.nameUUIDFromBytes("fawe_permtest".getBytes()), "fawe_permtest");
+
+    /**
+     * {@code /faweprobe permcheck <perm>}: the fake player's permission as FAWE sees it. Loads its LuckPerms user first
+     * (LuckPerms only keeps users of online players loaded).
+     */
+    static String check(ServerLevel level, String permission) {
+        if (net.neoforged.fml.ModList.get().isLoaded("luckperms")) {
+            net.luckperms.api.LuckPermsProvider.get().getUserManager().loadUser(PROFILE.getId(), PROFILE.getName()).join();
+        }
+        ServerPlayer fake = FakePlayerFactory.get(level, PROFILE);
+        boolean op = level.getServer().getPlayerList().isOp(PROFILE);
+        return "uuid=" + PROFILE.getId() + " op=" + op + " " + permission + "="
+                + NeoForgeAdapter.adaptPlayer(fake).hasPermission(permission);
+    }
+
+    /**
+     * {@code /faweprobe permop <true|false>}: operator status of the fake player.
+     */
+    static void setOp(ServerLevel level, boolean op) {
+        if (op) {
+            level.getServer().getPlayerList().op(PROFILE);
+        } else {
+            level.getServer().getPlayerList().deop(PROFILE);
+        }
+    }
+
     static void run(ServerLevel level, Consumer<String> report) {
-        ServerPlayer fake = FakePlayerFactory.get(level,
-                new GameProfile(UUID.nameUUIDFromBytes("fawe_permtest".getBytes()), "fawe_permtest"));
+        ServerPlayer fake = FakePlayerFactory.get(level, PROFILE);
         StringBuilder out = new StringBuilder();
         Player player = NeoForgeAdapter.adaptPlayer(fake);
         out.append("before: regions=").append(player.hasPermission("fawe.bypass.regions"))

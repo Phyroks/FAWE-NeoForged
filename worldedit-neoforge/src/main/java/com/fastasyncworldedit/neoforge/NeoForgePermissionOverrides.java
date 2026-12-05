@@ -45,13 +45,21 @@ public final class NeoForgePermissionOverrides {
         if (value != null) {
             return value;
         }
-        for (String parent : PARENTS.getOrDefault(permission, List.of())) {
+        for (String parent : parents(permission)) {
             value = values.get(parent);
             if (value != null) {
                 return value;
             }
         }
         return null;
+    }
+
+    /**
+     * @return permissions whose value {@code permission} inherits, e.g. {@code fawe.bypass} for
+     * {@code fawe.bypass.regions}
+     */
+    public static List<String> parents(String permission) {
+        return PARENTS.getOrDefault(permission, List.of());
     }
 
     public static void clear(UUID player) {

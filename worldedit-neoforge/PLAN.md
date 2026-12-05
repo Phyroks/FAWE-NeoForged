@@ -75,8 +75,14 @@ Tests in Phase 5 auffindbar.
     `fawe.bypass.regions` und `fawe.limit.unlimited`. Wirkt für `/wea` und `//tips`. Kein LuckPerms nötig.
     Geprüft mit `/faweprobe permtest` (FakePlayer, kein OP): vorher kein Bypass, nach `/wea` Bypass + unlimited,
     Edit setzt 16 Blöcke; nach erneutem `/wea` wird der Edit abgelehnt („No allowed region“); nach Logout zurückgesetzt.
-  - Hinweis: Der einzige Provider ist `VanillaPermissionsProvider` (OP = alle Rechte). Rechte für Nicht-OPs über
-    NeoForges PermissionAPI (z. B. LuckPerms) gibt es noch nicht. Region-Manager (WorldGuard, PlotSquared) existieren
+  - **LuckPerms:** Ist die Mod `luckperms` installiert, prüft `LuckPermsPermissionsProvider` Rechte direkt über die
+    LuckPerms-API (beliebige Strings inkl. Wildcards; NeoForges PermissionAPI kennt nur vorab registrierte Knoten).
+    Nicht gesetzte Rechte fallen auf die Vanilla-Regel zurück (OP = alle), wie `default: op` auf Bukkit; ein
+    explizites `false` sperrt auch OPs. `fawe.bypass` vererbt auch hier an seine Kinder. API nur `compileOnly`,
+    nicht im Jar. Geprüft (LuckPerms-NeoForge 5.4.140, FakePlayer): ungesetzt+kein OP → false, User-Recht → true,
+    `worldedit.*` → true, `fawe.bypass` → `fawe.bypass.regions`/`fawe.limit.unlimited` true, OP + `false` → false,
+    Gruppenrecht → true, `/wea` weiter wirksam. Ohne LuckPerms startet und editiert der Release-Jar normal.
+  - Hinweis: Region-Manager (WorldGuard, PlotSquared) existieren
     auf NeoForge nicht: Spieler ohne Bypass dürfen deshalb nirgends editieren, OPs haben den Bypass standardmäßig.
 - **Phase 3 Stand:** `//set` 4,2 Mio. Blöcke in ~3,2 s (~1,3 Mio./s) in vorher ungeladenen Chunks, Server
   im Schnitt < 2 ms/Tick, einzelne Ticks bis ~50 ms. Noch nicht getestet: Chunk-Versand an verbundene

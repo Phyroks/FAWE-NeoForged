@@ -80,6 +80,20 @@ public final class DevProbe {
                     PermTest.run(ctx.getSource().getServer().overworld(), result -> LOGGER.info("faweprobe permtest {}", result));
                     return 1;
                 }))
+                .then(Commands.literal("permcheck").then(Commands.argument("perm",
+                        com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(ctx -> {
+                    String result = PermTest.check(ctx.getSource().getServer().overworld(),
+                            com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "perm"));
+                    ctx.getSource().sendSuccess(() -> Component.literal(result), false);
+                    return 1;
+                })))
+                .then(Commands.literal("permop").then(Commands.argument("op",
+                        com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(ctx -> {
+                    PermTest.setOp(ctx.getSource().getServer().overworld(),
+                            com.mojang.brigadier.arguments.BoolArgumentType.getBool(ctx, "op"));
+                    ctx.getSource().sendSuccess(() -> Component.literal("ok"), false);
+                    return 1;
+                })))
                 .then(Commands.literal("stresscheck").executes(ctx -> {
                     String result = Stress.check(ctx.getSource().getServer().overworld());
                     ctx.getSource().sendSuccess(() -> Component.literal(result), false);

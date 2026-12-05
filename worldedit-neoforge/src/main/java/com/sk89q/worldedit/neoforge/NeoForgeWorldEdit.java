@@ -153,6 +153,12 @@ public class NeoForgeWorldEdit {
         config = new NeoForgeConfiguration(this);
 
         this.provider = new NeoForgePermissionsProvider.VanillaPermissionsProvider(platform);
+        //FAWE start - permissions from LuckPerms if installed (the class is only loaded then)
+        if (net.neoforged.fml.ModList.get().isLoaded("luckperms")) {
+            this.provider = new com.fastasyncworldedit.neoforge.LuckPermsPermissionsProvider(this.provider);
+            LOGGER.info("Using LuckPerms for permissions (unset permissions fall back to operator status)");
+        }
+        //FAWE end
     }
 
     private void setupRegistries(MinecraftServer server) {

@@ -69,6 +69,10 @@ neoForge {
 
 dependencies {
     api(project(":worldedit-core"))
+    // Optional: permissions from LuckPerms when it is installed (LuckPermsPermissionsProvider); provided by LuckPerms
+    compileOnly("net.luckperms:api:5.4")
+    // /faweprobe permtest loads the fake player's LuckPerms user
+    "devprobeCompileOnly"("net.luckperms:api:5.4")
 }
 
 // Libraries FAWE needs at runtime (mirrors what worldedit-bukkit shades), minus what Minecraft already ships.
