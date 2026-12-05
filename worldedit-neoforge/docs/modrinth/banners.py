@@ -29,12 +29,14 @@ SECTIONS = [
     ("support", "Support", "Questions, bugs and ideas"),
 ]
 
-# Isometric cube outlines on the right of the section banners: (x, y of the top corner, edge length)
+# Pixel-art cubes on the right of the section banners, on a grid of CELL px like the icon's pixels:
+# (x of the top corner, y of the top corner, half width) in cells; the half width is 6, 8 or 12.
+CELL = 10
 CUBES = [
-    [(1560, 60, 90), (1690, 130, 70), (1450, 190, 60)],
-    [(1640, 40, 110), (1500, 170, 70), (1700, 230, 50)],
-    [(1520, 70, 80), (1660, 150, 100), (1420, 230, 50)],
-    [(1600, 30, 70), (1480, 120, 90), (1690, 200, 80)],
+    [(156, 5, 12), (170, 17, 8), (142, 20, 6)],
+    [(162, 3, 8), (150, 9, 12), (170, 22, 6)],
+    [(146, 4, 8), (164, 8, 12), (150, 22, 6)],
+    [(160, 2, 6), (148, 10, 8), (164, 8, 12)],
 ]
 
 
@@ -48,18 +50,44 @@ def grid(fade):
     return (f'<g stroke="{ACCENT}" stroke-opacity="0.32" stroke-width="2"{mask}>' + "".join(lines) + "</g>")
 
 
-def cube(x, y, s):
-    """Outline of an isometric cube with 2:1 edges, top corner at (x, y)."""
-    h = s / 2
-    top = f"{x},{y} {x + s},{y + h} {x},{y + 2 * h} {x - s},{y + h}"
-    body = (f"{x - s},{y + h} {x - s},{y + h + s} {x},{y + 2 * h + s} "
-            f"{x + s},{y + h + s} {x + s},{y + h}")
-    outline = f"{x},{y} {x + s},{y + h} {x + s},{y + h + s} {x},{y + 2 * h + s} {x - s},{y + h + s} {x - s},{y + h}"
-    return (f'<polygon points="{outline}" fill="{BG}" stroke="none"/>'
-            f'<polygon points="{top}" fill="{ACCENT}" fill-opacity="0.16" stroke="none"/>'
-            f'<polyline points="{body}" fill="none"/>'
-            f'<line x1="{x}" y1="{y + 2 * h}" x2="{x}" y2="{y + 2 * h + s}"/>'
-            f'<polygon points="{top}" fill="none"/>')
+def cube_cells(cx, ty, s):
+    """Cells of a pixel-art cube built like the icon's: exact 2:1 edges, a voxel grid on each face, dark outline."""
+    n = 3 if s >= 12 else 2  # voxels per edge: 3x3 like the icon on large cubes, 2x2 on small ones
+    top_face = [(cx, ty), (cx + s, ty + s / 2), (cx, ty + s), (cx - s, ty + s / 2)]
+    left_face = [(cx - s, ty + s / 2), (cx, ty + s), (cx, ty + 2 * s), (cx - s, ty + 1.5 * s)]
+    right_face = [(cx, ty + s), (cx + s, ty + s / 2), (cx + s, ty + 1.5 * s), (cx, ty + 2 * s)]
+    step = 2 * s // n
+    cells = {}
+    for y in range(ty - 1, ty + 2 * s + 1):
+        for x in range(cx - s - 1, cx + s + 1):
+            px, py = x + 0.5, y + 0.5
+            if pixel_icon.inside(top_face, px, py):
+                u, v = 2 * (y - ty) + (x - cx), 2 * (y - ty) - (x - cx)
+                on = any(0 < t < 2 * s and t % step in (0, step - 1) for t in (u, v))
+                cells[x, y] = pixel_icon.TOP_GRID if on else pixel_icon.TOP
+            elif pixel_icon.inside(left_face, px, py):
+                down = y - (ty + s // 2) - (x - (cx - s)) // 2
+                on = (x - (cx - s)) % (s // n) == 0 and x > cx - s or down % (s // n) == 0 and 0 < down < s
+                cells[x, y] = pixel_icon.LEFT_GRID if on else pixel_icon.LEFT
+            elif pixel_icon.inside(right_face, px, py):
+                down = y - (ty + s) + (x - cx) // 2
+                on = (x - cx) % (s // n) == 0 and x > cx or down % (s // n) == 0 and 0 < down < s
+                cells[x, y] = pixel_icon.RIGHT_GRID if on else pixel_icon.RIGHT
+    outline = {(x + dx, y + dy) for (x, y) in cells for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))} - cells.keys()
+    return outline, cells
+
+
+def cubes(layout):
+    """Draws the cubes back to front: each cube's outline and faces cover the cubes behind it."""
+    canvas = {}
+    for cx, ty, s in sorted(layout, key=lambda c: c[1] + c[2]):
+        outline, cells = cube_cells(cx, ty, s)
+        canvas.update({cell: pixel_icon.OUTLINE for cell in outline})
+        canvas.update(cells)
+    return ('<g shape-rendering="crispEdges">'
+            + "".join(f'<rect x="{x * CELL}" y="{y * CELL}" width="{CELL}" height="{CELL}" fill="{c}"/>'
+                      for (x, y), c in canvas.items())
+            + "</g>")
 
 
 def icon(x, y, size):
@@ -112,9 +140,7 @@ def header():
 
 
 def section(index, title, subtitle):
-    # back to front, so nearer cubes cover the ones behind them
-    cubes = "".join(cube(*c) for c in sorted(CUBES[index % len(CUBES)], key=lambda c: c[1] + 1.5 * c[2]))
-    body = (f'<g stroke="{ACCENT}" stroke-width="3" stroke-linejoin="round" stroke-opacity="0.85">{cubes}</g>'
+    body = (cubes(CUBES[index % len(CUBES)]) +
             f'<rect x="88" y="80" width="68" height="10" rx="5" fill="{ACCENT}"/>'
             f'<text x="84" y="196" font-family="{FONT}" font-weight="800" font-size="104" fill="{TITLE}">{title}</text>'
             f'<text x="88" y="272" font-family="{FONT}" font-weight="500" font-size="40" fill="{SUBTITLE}">'
