@@ -193,8 +193,12 @@ public class FastSchematicReaderV3 implements ClipboardReader {
         }
 
         clipboard.setOrigin(this.offset.multiply(-1));
-        if (clipboard instanceof SimpleClipboard simpleClipboard && !this.offset.equals(BlockVector3.ZERO)) {
-            clipboard = new BlockArrayClipboard(simpleClipboard, this.offset.add(this.origin));
+        // Shift by the region's original position. Check the shift itself (like FastSchematicReaderV2), not only the
+        // offset: a clipboard copied with its origin at the minimum corner has offset 0 but a non-zero origin, and
+        // //paste -o would otherwise paste it at (0, 0, 0).
+        BlockVector3 shift = this.offset.add(this.origin);
+        if (clipboard instanceof SimpleClipboard simpleClipboard && !shift.equals(BlockVector3.ZERO)) {
+            clipboard = new BlockArrayClipboard(simpleClipboard, shift);
         }
         return clipboard;
     }
