@@ -32,13 +32,13 @@ import com.sk89q.worldedit.registry.state.Property;
 import com.sk89q.worldedit.util.Direction;
 import com.sk89q.worldedit.world.block.BlockState;
 import com.sk89q.worldedit.world.block.BlockType;
-import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 
 import java.util.Comparator;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
@@ -69,9 +69,32 @@ public class NeoForgeTransmogrifier {
                     .map(x -> x.getSerializedName())
                     .collect(Collectors.toList()));
             }
-            return new IPropertyAdapter<>(property);
+            //FAWE start - FAWE's block state table only works with its own property classes (it casts to
+            // AbstractProperty), so property types of other mods become an enum of their serialized value names
+            return new EnumProperty(property.getName(), property.getPossibleValues().stream()
+                .map(value -> valueName(property, value))
+                .collect(Collectors.toList()));
+            //FAWE end
         }
     });
+
+    //FAWE start
+    /**
+     * Whether values of this property are stored as their serialized name in WorldEdit, i.e. everything except boolean,
+     * integer and direction properties.
+     */
+    private static boolean storedAsName(net.minecraft.world.level.block.state.properties.Property<?> property) {
+        return !(property instanceof net.minecraft.world.level.block.state.properties.BooleanProperty)
+            && !(property instanceof net.minecraft.world.level.block.state.properties.IntegerProperty)
+            && !(property instanceof DirectionProperty);
+    }
+
+    @SuppressWarnings({ "rawtypes", "unchecked" })
+    private static String valueName(net.minecraft.world.level.block.state.properties.Property property, Object value) {
+        // Property#getName is what Minecraft writes into block state strings, so FAWE's names match /setblock syntax
+        return property.getName((Comparable) value);
+    }
+    //FAWE end
 
     public static Property<?> transmogToWorldEditProperty(net.minecraft.world.level.block.state.properties.Property<?> property) {
         return PROPERTY_CACHE.getUnchecked(property);
@@ -83,8 +106,9 @@ public class NeoForgeTransmogrifier {
             Object value = prop.getValue();
             if (prop.getKey() instanceof DirectionProperty) {
                 value = NeoForgeAdapter.adaptEnumFacing((net.minecraft.core.Direction) value);
-            } else if (prop.getKey() instanceof net.minecraft.world.level.block.state.properties.EnumProperty) {
-                value = ((StringRepresentable) value).getSerializedName();
+            } else if (storedAsName(prop.getKey())) {
+                // enum properties (getName is the serialized name) and property types of other mods
+                value = valueName(prop.getKey(), value);
             }
             props.put(block.getProperty(prop.getKey().getName()), value);
         }
@@ -100,10 +124,13 @@ public class NeoForgeTransmogrifier {
             if (property instanceof DirectionProperty) {
                 Direction dir = (Direction) value;
                 value = NeoForgeAdapter.adapt(dir);
-            } else if (property instanceof net.minecraft.world.level.block.state.properties.EnumProperty) {
-                String enumName = (String) value;
-                value = ((net.minecraft.world.level.block.state.properties.EnumProperty<?>) property).getValue((String) value)
-                    .orElseThrow(() -> new IllegalStateException("Enum property " + property.getName() + " does not contain " + enumName));
+            } else if (storedAsName(property)) {
+                //FAWE start - enum properties and property types of other mods are stored by name
+                String name = (String) value;
+                Optional<?> parsed = property.getValue(name);
+                value = (Comparable) parsed
+                    .orElseThrow(() -> new IllegalStateException("Property " + property.getName() + " does not contain " + name));
+                //FAWE end
             }
 
             newState = newState.setValue(property, value);

@@ -45,6 +45,8 @@ public final class DevProbe {
 
     static final DeferredHolder<Block, MachineBlock> MACHINE = BLOCKS.register("machine",
             () -> new MachineBlock(BlockBehaviour.Properties.of().strength(1.0f)));
+    static final DeferredHolder<Block, CustomPropertyBlock> CUSTOM_PROPERTIES = BLOCKS.register("custom_properties",
+            () -> new CustomPropertyBlock(BlockBehaviour.Properties.of().strength(1.0f)));
     @SuppressWarnings("DataFlowIssue")
     static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MachineBlockEntity>> MACHINE_BE =
             BLOCK_ENTITIES.register("machine",

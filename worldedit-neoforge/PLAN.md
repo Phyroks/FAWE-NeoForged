@@ -60,6 +60,12 @@ Tests in Phase 5 auffindbar.
   Direction/Enum auf `IPropertyAdapter` zurück. FAWE castet aber fest auf `AbstractProperty`
   (`BlockState`, `BlockTypesCache`) → Absturz, sobald eine Mod so einen Typ nutzt. Lösung: auf eine
   `EnumProperty` über `nativeProperty.getName(value)` abbilden, Werte in beide Richtungen umwandeln.
+  - **Erledigt:** Nachgestellt mit `fawe_devprobe:custom_properties` (eigener Typ mit Record-Werten und ein
+    `Property<Integer>` mit Werten 0/5/10, das keine `IntegerProperty` ist): vorher startete FAWE gar nicht
+    (`ClassCastException` in `BlockTypesCache`). Jetzt werden alle Typen außer Boolean/Integer/Direction als
+    `EnumProperty` über `Property#getName` abgebildet und per `Property#getValue` zurückgewandelt (Enums inklusive,
+    `getName` ist dort der Serialized Name). Geprüft: Start, alle Minecraft-Zustände zugeordnet, `//set` mit
+    Properties, `//count`/`//replace` nach einzelnen Properties, Copy/Paste, Schematic, `//undo`.
 - **Weltnamen:** `NeoForgeWorld#getName()` ist für alle Dimensionen gleich, FAWE legt die Disk-History
   nach Weltnamen ab → Overworld/Nether teilen sich den Ordner.
 - **`setPermission`:** NeoForges PermissionAPI ist nur lesend → `/wea` (Region-Bypass) wirkungslos.
