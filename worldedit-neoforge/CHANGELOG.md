@@ -1,3 +1,10 @@
+# 2.16.4-neoforge.2
+
+- Fixed an error on server start ("Failed to parse FaweVersion"): FAWE could not read its own version number, so
+  `/fawe version` showed `NoVer-SNAPSHOT`. Editing was not affected.
+- The links to the source code and the issue tracker point to the new repository
+  [Phyroks/FAWE-NeoForged](https://github.com/Phyroks/FAWE-NeoForged).
+
 # 2.16.4-neoforge.1
 
 First release of FAWE NeoForged, an unofficial NeoForge port of FastAsyncWorldEdit. Not affiliated with or supported
