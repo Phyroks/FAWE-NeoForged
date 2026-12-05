@@ -644,53 +644,59 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
                     NeoForgePlatformAdapter.clearCounts(existingSection);
                     DelegateSemaphore lock = NeoForgePlatformAdapter.applyLock(existingSection);
 
+                    // Chunk-send lock before the section lock, same order as the server thread building chunk packets
+                    var sendLock = NeoForgePlatformAdapter.lockChunkWrite(worldKey, chunkPos);
                     // Synchronize to prevent further acquisitions
-                    synchronized (lock) {
-                        lock.acquire(); // Wait until we have the lock
-                        lock.release();
-                        try {
-                            sectionLock.writeLock().lock();
-                            if (this.getChunk() != nmsChunk) {
-                                this.levelChunk = nmsChunk;
-                                this.sections = null;
-                                this.reset();
-                            } else if (existingSection != getSections(false)[getSectionIndex]) {
-                                this.sections[getSectionIndex] = existingSection;
-                                this.reset();
-                            } else if (!Arrays.equals(update(getSectionIndex, new char[4096], true), load(layerNo))) {
-                                this.reset(layerNo);
+                    try {
+                        synchronized (lock) {
+                            lock.acquire(); // Wait until we have the lock
+                            lock.release();
+                            try {
+                                sectionLock.writeLock().lock();
+                                if (this.getChunk() != nmsChunk) {
+                                    this.levelChunk = nmsChunk;
+                                    this.sections = null;
+                                    this.reset();
+                                } else if (existingSection != getSections(false)[getSectionIndex]) {
+                                    this.sections[getSectionIndex] = existingSection;
+                                    this.reset();
+                                } else if (!Arrays.equals(update(getSectionIndex, new char[4096], true), load(layerNo))) {
+                                    this.reset(layerNo);
+                                }
+                            } finally {
+                                sectionLock.writeLock().unlock();
                             }
-                        } finally {
-                            sectionLock.writeLock().unlock();
-                        }
 
-                        PalettedContainer<Holder<Biome>> biomeData = setBiomesToPalettedContainer(
-                                biomes, setSectionIndex, existingSection.getBiomes());
+                            PalettedContainer<Holder<Biome>> biomeData = setBiomesToPalettedContainer(
+                                    biomes, setSectionIndex, existingSection.getBiomes());
 
-                        // current contents (kept: updateGet replaces the reference, not the array)
-                        final char[] oldArr = relight || callbacks ? load(layerNo) : null;
-                        newSection = NeoForgePlatformAdapter.newChunkSection(
-                                layerNo,
-                                this::load,
-                                setArr,
-                                biomeRegistry,
-                                biomeData != null ? biomeData : (PalettedContainer<Holder<Biome>>) existingSection.getBiomes()
-                        );
-                        if (!NeoForgePlatformAdapter.setSectionAtomic(
-                                worldKey, chunkPos, levelChunkSections, existingSection, newSection, getSectionIndex)) {
-                            LOGGER.error("Skipping invalid null section. chunk: {}, {} layer: {}",
-                                    chunkX, chunkZ, getSectionIndex);
-                        } else {
-                            updateGet(nmsChunk, levelChunkSections, newSection, setArr, getSectionIndex);
-                            if (relight) {
-                                recordLight(oldArr, setArr, layerNo, existingSection, newSection,
-                                        lightChecks, sectionStatus, emptyFlags);
-                            }
-                            if (callbacks) {
-                                NeoForgeBlockCallbacks.collect(oldArr, setArr, chunkX, chunkZ, layerNo,
-                                        callbackPositions, callbackChanges);
+                            // current contents (kept: updateGet replaces the reference, not the array)
+                            final char[] oldArr = relight || callbacks ? load(layerNo) : null;
+                            newSection = NeoForgePlatformAdapter.newChunkSection(
+                                    layerNo,
+                                    this::load,
+                                    setArr,
+                                    biomeRegistry,
+                                    biomeData != null ? biomeData : (PalettedContainer<Holder<Biome>>) existingSection.getBiomes()
+                            );
+                            if (!NeoForgePlatformAdapter.setSectionLocked(
+                                    levelChunkSections, existingSection, newSection, getSectionIndex)) {
+                                LOGGER.error("Skipping invalid null section. chunk: {}, {} layer: {}",
+                                        chunkX, chunkZ, getSectionIndex);
+                            } else {
+                                updateGet(nmsChunk, levelChunkSections, newSection, setArr, getSectionIndex);
+                                if (relight) {
+                                    recordLight(oldArr, setArr, layerNo, existingSection, newSection,
+                                            lightChecks, sectionStatus, emptyFlags);
+                                }
+                                if (callbacks) {
+                                    NeoForgeBlockCallbacks.collect(oldArr, setArr, chunkX, chunkZ, layerNo,
+                                            callbackPositions, callbackChanges);
+                                }
                             }
                         }
+                    } finally {
+                        NeoForgePlatformAdapter.unlockChunkWrite(worldKey, chunkPos, sendLock);
                     }
                 }
             }

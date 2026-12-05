@@ -214,8 +214,37 @@ public final class NeoForgePlatformAdapter implements FAWEPlatformAdapterImpl {
         if (layer < 0 || layer >= sections.length) {
             return false;
         }
-        if (Fawe.isMainThread()) {
+        StampLockHolder holder = lockChunkWrite(worldKey, pair);
+        try {
             return ReflectionUtils.compareAndSet(sections, expected, value, layer);
+        } finally {
+            unlockChunkWrite(worldKey, pair, holder);
+        }
+    }
+
+    /**
+     * Like {@link #setSectionAtomic}, for callers that already hold {@link #lockChunkWrite}.
+     */
+    static boolean setSectionLocked(
+            LevelChunkSection[] sections,
+            LevelChunkSection expected,
+            LevelChunkSection value,
+            int layer
+    ) {
+        return layer >= 0 && layer < sections.length && ReflectionUtils.compareAndSet(sections, expected, value, layer);
+    }
+
+    /**
+     * Take the chunk-send write lock, so no chunk packet is built while sections are swapped. Callers that also hold a
+     * section's {@link DelegateSemaphore} must take this lock <b>first</b>: the server thread builds chunk packets while
+     * holding the send read lock and then waits for the section (deadlock otherwise).
+     *
+     * @return the lock to pass to {@link #unlockChunkWrite}, {@code null} on the main thread (no lock needed)
+     */
+    @Nullable
+    static StampLockHolder lockChunkWrite(String worldKey, IntPair pair) {
+        if (Fawe.isMainThread()) {
+            return null;
         }
         StampLockHolder holder = new StampLockHolder();
         sendingChunks(worldKey).compute(pair, (k, lock) -> {
@@ -229,21 +258,24 @@ public final class NeoForgePlatformAdapter implements FAWEPlatformAdapterImpl {
             lock.writeWaiting = true;
             return lock;
         });
-        try {
-            if (holder.stamp == 0) {
-                holder.stamp = holder.chunkLock.lock.writeLock();
-            }
-            return ReflectionUtils.compareAndSet(sections, expected, value, layer);
-        } finally {
-            sendingChunks(worldKey).computeIfPresent(pair, (k, lock) -> {
-                if (lock != holder.chunkLock) {
-                    throw new IllegalStateException("SENDING_CHUNKS stored lock does not equal lock attempted to be unlocked?!");
-                }
-                lock.lock.unlockWrite(holder.stamp);
-                lock.writeWaiting = false;
-                return lock;
-            });
+        if (holder.stamp == 0) {
+            holder.stamp = holder.chunkLock.lock.writeLock();
         }
+        return holder;
+    }
+
+    static void unlockChunkWrite(String worldKey, IntPair pair, @Nullable StampLockHolder holder) {
+        if (holder == null) {
+            return;
+        }
+        sendingChunks(worldKey).computeIfPresent(pair, (k, lock) -> {
+            if (lock != holder.chunkLock) {
+                throw new IllegalStateException("SENDING_CHUNKS stored lock does not equal lock attempted to be unlocked?!");
+            }
+            lock.lock.unlockWrite(holder.stamp);
+            lock.writeWaiting = false;
+            return lock;
+        });
     }
 
     private static void beginChunkPacketSend(String worldKey, IntPair pair, StampLockHolder stampedLock) {
