@@ -161,14 +161,9 @@ public class NeoForgeWorldEdit {
         // re-requests the same property -> "Recursive load" crash.
         LOGGER.info("Registered {} block states", com.sk89q.worldedit.world.block.BlockTypesCache.states.length);
         //FAWE end
-        // Blocks
-        for (ResourceLocation name : BuiltInRegistries.BLOCK.keySet()) {
-            String key = name.toString();
-            if (BlockType.REGISTRY.get(key) == null) {
-                BlockType.REGISTRY.register(key, new BlockType(key,
-                    input -> NeoForgeAdapter.adapt(NeoForgeAdapter.adapt(input.getBlockType()).defaultBlockState())));
-            }
-        }
+        //FAWE start - blocks are registered by BlockTypesCache. Blocks missing there are beyond FAWE's block state limit
+        // (NeoForgeBlockRegistry#values) and must stay unknown, a BlockType without states cannot be created anyway.
+        //FAWE end
         // Items
         for (ResourceLocation name : BuiltInRegistries.ITEM.keySet()) {
             String key = name.toString();

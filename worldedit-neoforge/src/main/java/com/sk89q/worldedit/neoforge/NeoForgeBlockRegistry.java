@@ -19,6 +19,7 @@
 
 package com.sk89q.worldedit.neoforge;
 
+import com.sk89q.worldedit.internal.util.LogManagerCompat;
 import com.sk89q.worldedit.neoforge.internal.NeoForgeTransmogrifier;
 import com.sk89q.worldedit.registry.state.Property;
 import com.sk89q.worldedit.util.formatting.text.Component;
@@ -85,8 +86,29 @@ public class NeoForgeBlockRegistry extends BundledBlockRegistry {
     @Override
     public Collection<String> values() {
         List<String> states = new ArrayList<>();
+        // FAWE stores block states as char ordinals: at most 65536 states in total (a few are FAWE's reserved ids).
+        // Blocks beyond that budget (in registry order, so vanilla always fits) are not registered with FAWE: parsing
+        // them fails, and chunks containing them refuse to be edited (NeoForgeBlockStateIds#toOrdinalChar) instead of
+        // being written as a different block.
+        int budget = Character.MAX_VALUE + 1 - 16;
+        int used = 0;
+        List<String> excluded = new ArrayList<>();
+        int excludedStates = 0;
         for (Block block : BuiltInRegistries.BLOCK) {
+            int count = block.getStateDefinition().getPossibleStates().size();
+            if (used + count > budget) {
+                excluded.add(BuiltInRegistries.BLOCK.getKey(block).toString());
+                excludedStates += count;
+                continue;
+            }
+            used += count;
             states.add(BlockStateParser.serialize(block.defaultBlockState()));
+        }
+        if (!excluded.isEmpty()) {
+            LogManagerCompat.getLogger().error(
+                    "FAWE supports at most {} block states, the game has {}. {} blocks ({} states) cannot be edited with FAWE: {}",
+                    budget, used + excludedStates, excluded.size(), excludedStates,
+                    excluded.size() > 20 ? excluded.subList(0, 20) + " ..." : excluded);
         }
         return states;
     }

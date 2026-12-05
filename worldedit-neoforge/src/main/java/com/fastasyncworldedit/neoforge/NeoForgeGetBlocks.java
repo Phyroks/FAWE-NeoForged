@@ -998,7 +998,13 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
                     // The section's palette is the global block palette.
                     int[] ibdToOrdinal = NeoForgeBlockStateIds.ibdToOrdinal();
                     for (int i = 0; i < 4096; i++) {
-                        data[i] = (char) ibdToOrdinal[data[i]];
+                        int ordinal = ibdToOrdinal[data[i]];
+                        if (ordinal == BlockTypesCache.ReservedIDs.__RESERVED__) {
+                            // no FAWE counterpart (beyond FAWE's block state limit)
+                            throw NeoForgeBlockStateIds.unsupported(
+                                    net.minecraft.world.level.block.Block.BLOCK_STATE_REGISTRY.byId(data[i]));
+                        }
+                        data[i] = (char) ordinal;
                     }
                     return data;
                 }

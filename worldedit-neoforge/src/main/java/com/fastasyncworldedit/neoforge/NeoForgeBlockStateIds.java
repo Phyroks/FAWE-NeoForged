@@ -69,6 +69,12 @@ public final class NeoForgeBlockStateIds {
                 toOrdinal[id] = state.getOrdinal();
                 toState[state.getOrdinal()] = minecraft;
             }
+            if (states.length > Character.MAX_VALUE + 1) {
+                // FAWE stores block states as char ordinals (chunk sections, clipboards, history): states beyond 65535
+                // would wrap around and be written as a different block. NeoForgeBlockRegistry#values prevents this.
+                throw new IllegalStateException("FAWE has " + states.length + " block states, more than "
+                        + (Character.MAX_VALUE + 1) + "; edits would write wrong blocks");
+            }
             long missingMinecraft = Arrays.stream(toOrdinal).filter(i -> i == MISSING).count();
             LOGGER.info("Mapped {} FAWE block states to Minecraft ({} without counterpart, {} Minecraft states unmapped)",
                     states.length - unmapped, unmapped, missingMinecraft);
@@ -106,7 +112,11 @@ public final class NeoForgeBlockStateIds {
     }
 
     /**
-     * FAWE ordinal of a Minecraft state, as used in FAWE's {@code char[]} chunk sections. Unknown states become air.
+     * FAWE ordinal of a Minecraft state, as used in FAWE's {@code char[]} chunk sections.
+     *
+     * @throws IllegalStateException for blocks FAWE cannot represent (beyond its 65536 block states, see
+     *                               NeoForgeBlockRegistry#values), so they are never copied or overwritten as a
+     *                               different block
      */
     public static char toOrdinalChar(@Nullable net.minecraft.world.level.block.state.BlockState state) {
         if (state == null) {
@@ -115,7 +125,15 @@ public final class NeoForgeBlockStateIds {
         init();
         int id = Block.getId(state);
         int ordinal = id >= 0 && id < minecraftToOrdinal.length ? minecraftToOrdinal[id] : MISSING;
-        return ordinal == MISSING ? BlockTypesCache.ReservedIDs.AIR : (char) ordinal;
+        if (ordinal == MISSING) {
+            throw unsupported(state);
+        }
+        return (char) ordinal;
+    }
+
+    static IllegalStateException unsupported(net.minecraft.world.level.block.state.BlockState state) {
+        return new IllegalStateException("Block " + BuiltInRegistries.BLOCK.getKey(state.getBlock()) + " is not supported "
+                + "by FAWE (more than 65536 block states in this game); refusing to edit a chunk that contains it");
     }
 
     /**

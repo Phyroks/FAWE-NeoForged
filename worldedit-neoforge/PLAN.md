@@ -88,6 +88,15 @@ Tests in Phase 5 auffindbar.
     nach `//undo` wieder da. 262.144 Maschinen: längster Tick ~15 ms. `//set stone` 4,2 Mio. weiter 2,3 s.
   - Offen: Config-Liste „immer Vanilla-Pfad“, Schalter pro Spieler, Nachbar-Updates für Mod-Blöcke neben
     geänderten Vanilla-Blöcken (z. B. Kabel neben neu gesetztem Stein).
+- **Phase 5 – Grenze von 65.536 Blockzuständen:** FAWE speichert Zustände als `char` (Chunks, Clipboard, History).
+  Testpack (Create, Mekanism, AE2, IE): 81.521 Zustände. Ordinals > 65.535 wurden still als anderer Block
+  geschrieben (`ae2:fluix_block` → End Stone Brick Stairs). Weg B (umgesetzt): `NeoForgeBlockRegistry#values` meldet
+  FAWE nur Blöcke bis 65.520 Zustände (Registry-Reihenfolge, Vanilla zuerst); ausgeschlossene Blöcke sind unbekannt
+  (Parser-Fehler), Chunks mit ihnen werden nicht bearbeitet (Fehler im Log, Spieler sieht nur weniger geänderte
+  Blöcke). Testpack: 164 Blöcke (16.001 Zustände), v. a. Create-Deko-Treppen/-Mauern. Weg A (offen, eigene Phase):
+  Core auf `int` umstellen (`char[]` an 180 Stellen in 41 Dateien, Clipboard-/History-Format).
+- **Phase 5 – Blöcke mit vielen Properties** (`immersiveengineering:blueprint_shelf`, 9 Booleans + facing) ließen
+  den Start abstürzen: Core nutzt jetzt bei Überlauf eine kompakte Property-Kodierung, andere IDs unverändert.
 - **LZ4:** Minecraft 1.21.1 liefert `org.lz4:lz4-java:1.8.0` (bekannte Sicherheitslücke, im neueren
   Fork behoben). Beide haben dieselben Klassen, zur Laufzeit gilt Minecrafts Version.
 
