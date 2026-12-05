@@ -1,6 +1,7 @@
 plugins {
     `java-library`
     id("net.neoforged.moddev") version "2.0.149"
+    id("com.gradleup.shadow")
 }
 
 project.description = "NeoForge"
@@ -146,6 +147,65 @@ neoForge.runs.named("server") {
 // so without this a changed worldedit-core would silently run with a stale merged jar.
 tasks.matching { it.name == "prepareServerRun" || it.name == "runServer" }.configureEach {
     dependsOn(faweCoreJar)
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Release jar: FastAsyncWorldEdit-NeoForge-<version>.jar, runs on a plain NeoForge server.
+// - mod code + merged FAWE core (one jar, see faweCoreJar) + pure-Java libraries, relocated under
+//   com.fastasyncworldedit.libs so they cannot clash with copies in other mods
+// - sqlite-jdbc and zstd-jni load native code via JNI and cannot be relocated: they are nested as NeoForge
+//   jar-in-jar libraries, so NeoForge picks one version if another mod ships them too
+// ---------------------------------------------------------------------------------------------------------------
+val nativeLibraries = listOf("org.xerial:sqlite-jdbc", "com.github.luben:zstd-jni")
+
+dependencies {
+    "jarJar"("org.xerial:sqlite-jdbc:3.54.1.0")
+    "jarJar"(libs.zstd)
+}
+
+val releaseJar by tasks.registering(com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar::class) {
+    group = "build"
+    description = "Builds the standalone FAWE jar for NeoForge servers."
+    archiveFileName.set("FastAsyncWorldEdit-NeoForge-${project.version}.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("libs"))
+    from(sourceSets.main.map { it.output })
+    from(faweCoreJar.map { zipTree(it.archiveFile) })
+    from(tasks.named("jarJar"))
+    configurations = listOf(faweRuntime)
+    manifest.from(tasks.jar.get().manifest)
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    mergeServiceFiles()
+    dependencies {
+        // already in the merged core jar
+        exclude(project(":worldedit-core"))
+        exclude(project(":worldedit-libs:core"))
+        nativeLibraries.forEach { exclude(dependency("$it:.*")) }
+        // annotations only
+        exclude(dependency("org.jetbrains:annotations:.*"))
+        exclude(dependency("org.jspecify:jspecify:.*"))
+    }
+    val libs = "com.fastasyncworldedit.libs"
+    relocate("net.kyori", "$libs.kyori")
+    relocate("org.antlr.v4", "$libs.antlr4")
+    relocate("org.mozilla", "$libs.mozilla")
+    relocate("org.yaml.snakeyaml", "$libs.snakeyaml")
+    relocate("org.json.simple", "$libs.jsonsimple")
+    relocate("com.sk89q.jchronic", "$libs.jchronic")
+    relocate("net.royawesome.jlibnoise", "$libs.jlibnoise")
+    relocate("com.intellectualsites.paster", "$libs.paster")
+    relocate("com.zaxxer", "$libs.zaxxer")
+    relocate("org.anarres", "$libs.anarres")
+    exclude("module-info.class", "META-INF/versions/*/module-info.class", "META-INF/maven/**", "LICENSE*",
+        "META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")
+}
+
+tasks.named("assemble") {
+    dependsOn(releaseJar)
+}
+
+// The shadow plugin's default task would bundle the whole runtime classpath (Minecraft included); releaseJar replaces it
+tasks.named("shadowJar") {
+    enabled = false
 }
 
 // worldedit-core pins newer Guava/Gson/FastUtil (matching current Paper). On a NeoForge 1.21.1 server only
