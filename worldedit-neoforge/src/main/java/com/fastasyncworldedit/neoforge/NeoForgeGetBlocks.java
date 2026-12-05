@@ -30,6 +30,7 @@ import com.sk89q.worldedit.util.SideEffect;
 import com.sk89q.worldedit.util.formatting.text.TextComponent;
 import com.sk89q.worldedit.world.biome.BiomeType;
 import com.sk89q.worldedit.world.block.BlockTypesCache;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -526,6 +527,11 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
         final BiomeType[][] biomes = set.getBiomes();
 
         int bitMask = 0;
+        // Light: positions whose light properties change are re-checked by the vanilla light engine (NeoForgeLighting)
+        final boolean relight = set.getSideEffectSet().shouldApply(SideEffect.LIGHTING);
+        final LongArrayList lightChecks = relight ? new LongArrayList() : null;
+        final LongArrayList sectionStatus = relight ? new LongArrayList() : null;
+        final boolean[] emptyFlags = relight ? new boolean[getSectionCount()] : null;
         synchronized (nmsChunk) {
             LevelChunkSection[] levelChunkSections = nmsChunk.getSections();
 
@@ -611,6 +617,9 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
                         if (NeoForgePlatformAdapter.setSectionAtomic(
                                 worldKey, chunkPos, levelChunkSections, null, newSection, getSectionIndex)) {
                             updateGet(nmsChunk, levelChunkSections, newSection, setArr, getSectionIndex);
+                            if (relight) {
+                                recordLight(null, setArr, layerNo, null, newSection, lightChecks, sectionStatus, emptyFlags);
+                            }
                             continue;
                         } else {
                             existingSection = levelChunkSections[getSectionIndex];
@@ -649,6 +658,8 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
                         PalettedContainer<Holder<Biome>> biomeData = setBiomesToPalettedContainer(
                                 biomes, setSectionIndex, existingSection.getBiomes());
 
+                        // current contents (kept: updateGet replaces the reference, not the array)
+                        final char[] oldArr = relight ? load(layerNo) : null;
                         newSection = NeoForgePlatformAdapter.newChunkSection(
                                 layerNo,
                                 this::load,
@@ -662,9 +673,17 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
                                     chunkX, chunkZ, getSectionIndex);
                         } else {
                             updateGet(nmsChunk, levelChunkSections, newSection, setArr, getSectionIndex);
+                            if (relight) {
+                                recordLight(oldArr, setArr, layerNo, existingSection, newSection,
+                                        lightChecks, sectionStatus, emptyFlags);
+                            }
                         }
                     }
                 }
+            }
+
+            if (relight && (!lightChecks.isEmpty() || !sectionStatus.isEmpty())) {
+                NeoForgeLighting.schedule(nmsWorld, nmsChunk, chunkX, chunkZ, sectionStatus, emptyFlags, lightChecks);
             }
 
             Map<HeightMapType, int[]> heightMaps = set.getHeightMaps();
@@ -759,12 +778,9 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
                     // Set Modified
                     nmsChunk.setLightCorrect(true);
                     nmsChunk.setUnsaved(true);
-                    // send to player
-                    if (!set.getSideEffectSet().shouldApply(SideEffect.LIGHTING)
-                            || !Settings.settings().LIGHTING.DELAY_PACKET_SENDING
-                            || finalMask == 0 && biomes != null) {
-                        this.send();
-                    }
+                    // send to player. Always: light is fixed by the vanilla engine, which sends its own light updates
+                    // (there is no FAWE relighter that would send the chunk later, see NeoForgeLighting).
+                    this.send();
                     if (finalizer != null) {
                         finalizer.run();
                     }
@@ -807,6 +823,25 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
             }
         }
         return null;
+    }
+
+    private void recordLight(
+            @Nullable char[] oldArr,
+            char[] newArr,
+            int layerNo,
+            @Nullable LevelChunkSection oldSection,
+            LevelChunkSection newSection,
+            LongArrayList lightChecks,
+            LongArrayList sectionStatus,
+            boolean[] emptyFlags
+    ) {
+        NeoForgeLighting.collectChanges(oldArr, newArr, chunkX, chunkZ, layerNo, lightChecks);
+        boolean wasEmpty = oldSection == null || oldSection.hasOnlyAir();
+        boolean isEmpty = newSection.hasOnlyAir();
+        if (wasEmpty != isEmpty) {
+            emptyFlags[sectionStatus.size()] = isEmpty;
+            sectionStatus.add(SectionPos.asLong(chunkX, layerNo, chunkZ));
+        }
     }
 
     private void spawnEntities(IChunkSet set, Collection<FaweCompoundTag> entities, ServerLevel nmsWorld) {

@@ -19,9 +19,16 @@
 
 package com.sk89q.worldedit.neoforge;
 
+import com.fastasyncworldedit.core.nbt.FaweCompoundTag;
+import com.sk89q.worldedit.neoforge.internal.NBTConverter;
 import com.sk89q.worldedit.world.registry.BlockMaterial;
 import com.sk89q.worldedit.world.registry.PassthroughBlockMaterial;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import net.minecraft.world.level.material.PushReaction;
 
 import javax.annotation.Nullable;
@@ -92,5 +99,37 @@ public class NeoForgeBlockMaterial extends PassthroughBlockMaterial {
     public boolean isReplacedDuringPlacement() {
         return block.canBeReplaced();
     }
+
+    //FAWE start - block entities: FAWE only reads/writes NBT for materials that report a tile (see BlockState#getMaterial)
+    @Override
+    public boolean hasContainer() {
+        return block.getBlock() instanceof EntityBlock;
+    }
+
+    @Override
+    public boolean isTile() {
+        return block.getBlock() instanceof EntityBlock;
+    }
+
+    private volatile FaweCompoundTag defaultTile;
+
+    @Override
+    public @Nullable FaweCompoundTag defaultTile() {
+        if (!(block.getBlock() instanceof EntityBlock entityBlock)) {
+            return null;
+        }
+        FaweCompoundTag tile = defaultTile;
+        if (tile == null) {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            BlockEntity blockEntity = entityBlock.newBlockEntity(BlockPos.ZERO, block);
+            if (server == null || blockEntity == null) {
+                return null;
+            }
+            tile = FaweCompoundTag.of(NBTConverter.fromNative(blockEntity.saveWithId(server.registryAccess())));
+            defaultTile = tile;
+        }
+        return tile;
+    }
+    //FAWE end
 
 }

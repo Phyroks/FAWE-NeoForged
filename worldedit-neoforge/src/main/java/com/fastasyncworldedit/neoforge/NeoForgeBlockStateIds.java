@@ -61,6 +61,9 @@ public final class NeoForgeBlockStateIds {
                     unmapped++;
                     continue;
                 }
+                // BlockState resolves its material lazily and only then switches to reading NBT for block entities
+                // (CompoundInput.CONTAINER); without this, copies of chests/signs lose their contents.
+                state.getMaterial();
                 int id = Block.getId(minecraft);
                 toMinecraft[state.getOrdinal()] = id;
                 toOrdinal[id] = state.getOrdinal();
@@ -113,6 +116,50 @@ public final class NeoForgeBlockStateIds {
         int id = Block.getId(state);
         int ordinal = id >= 0 && id < minecraftToOrdinal.length ? minecraftToOrdinal[id] : MISSING;
         return ordinal == MISSING ? BlockTypesCache.ReservedIDs.AIR : (char) ordinal;
+    }
+
+    private static volatile int[] lightKeys;
+
+    /**
+     * Whether replacing {@code oldOrdinal} by {@code newOrdinal} can change light, i.e. the vanilla light engine has to
+     * re-check that position.
+     */
+    public static boolean lightChanged(char oldOrdinal, char newOrdinal) {
+        if (oldOrdinal == newOrdinal) {
+            return false;
+        }
+        int[] keys = lightKeys;
+        if (keys == null) {
+            keys = initLightKeys();
+        }
+        int oldKey = keys[Math.max(oldOrdinal, BlockTypesCache.ReservedIDs.AIR)];
+        int newKey = keys[Math.max(newOrdinal, BlockTypesCache.ReservedIDs.AIR)];
+        // Blocks whose light occlusion depends on their shape (slabs, stairs, ...) always need a check
+        return oldKey != newKey || (oldKey & SHAPE_DEPENDENT) != 0;
+    }
+
+    private static final int SHAPE_DEPENDENT = 1 << 9;
+
+    private static synchronized int[] initLightKeys() {
+        if (lightKeys != null) {
+            return lightKeys;
+        }
+        init();
+        var getter = net.minecraft.world.level.EmptyBlockGetter.INSTANCE;
+        var pos = net.minecraft.core.BlockPos.ZERO;
+        int[] keys = new int[ordinalToState.length];
+        for (int ordinal = 0; ordinal < keys.length; ordinal++) {
+            var state = ordinalToState[ordinal];
+            if (state == null) {
+                state = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+            }
+            keys[ordinal] = state.getLightEmission()
+                    | state.getLightBlock(getter, pos) << 4
+                    | (state.propagatesSkylightDown(getter, pos) ? 1 << 8 : 0)
+                    | (state.useShapeForLightOcclusion() ? SHAPE_DEPENDENT : 0);
+        }
+        lightKeys = keys;
+        return keys;
     }
 
     /**

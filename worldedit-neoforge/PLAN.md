@@ -67,6 +67,15 @@ Tests in Phase 5 auffindbar.
 - **Phase 3 Stand:** `//set` 4,2 Mio. Blöcke in ~3,2 s (~1,3 Mio./s) in vorher ungeladenen Chunks, Server
   im Schnitt < 2 ms/Tick, einzelne Ticks bis ~50 ms. Noch nicht getestet: Chunk-Versand an verbundene
   Spieler, > 10 Mio. Blöcke, Biome-Änderungen, Entities. Die Undo-Meldung fehlte einmal im Log (Ursache offen).
+- **Phase 4 Stand (Teil 1):**
+  - Licht rechnet Vanillas Licht-Engine (`NeoForgeLighting`): Positionen mit geänderten Licht-Eigenschaften
+    werden pro Chunk an die Engine übergeben, vorher werden die Himmelslicht-Quellen des Chunks neu berechnet.
+    FAWEs `NMSRelighter` lieferte überall 14. Geprüft: geschlossener Kasten 0, darüber 15, Decke weg 15,
+    Glowstone korrekt; 4,2 Mio. Blöcke in 2,5 s, längster Tick 16 ms.
+  - Block-Entities: `NeoForgeBlockMaterial` meldet `EntityBlock`s als Tile, und alle Zustände lösen ihr Material
+    beim Start auf (sonst liest FAWE kein NBT). Truhe/Schild überleben `//stack`, Copy/Paste und `//undo`.
+  - Entities mit `-e` und `//setbiome` funktionieren, Schematic speichern/laden ebenfalls.
+  - Offen: `//paste -o` nach `//schem load` setzte an (0,0,0) (Konsole?), Weltnamen pro Dimension.
 - **LZ4:** Minecraft 1.21.1 liefert `org.lz4:lz4-java:1.8.0` (bekannte Sicherheitslücke, im neueren
   Fork behoben). Beide haben dieselben Klassen, zur Laufzeit gilt Minecrafts Version.
 
