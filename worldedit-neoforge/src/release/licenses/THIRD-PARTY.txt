@@ -4,7 +4,7 @@ FAWE NeoForged - third-party software
 FAWE NeoForged is an unofficial NeoForge port of FastAsyncWorldEdit (IntellectualSites), which is based on
 WorldEdit (EngineHub). It is licensed under the GNU General Public License, version 3: see META-INF/LICENSE.txt,
 which also contains the licenses of JNBT, JChronic and Adventure's text libraries, and META-INF/NOTICE.txt.
-Source code: https://github.com/Phyroks/FastAsyncWorldEdit-NeoForged
+Source code: https://github.com/Phyroks/FAWE-NeoForged
 
 This jar bundles the following libraries. Libraries marked "relocated" were moved to the package
 com.fastasyncworldedit.libs; libraries marked "nested" are included unchanged in META-INF/jarjar/.
