@@ -160,12 +160,16 @@ Tests in Phase 5 auffindbar.
 - **Phase 5 – Blöcke mit vielen Properties** (`immersiveengineering:blueprint_shelf`, 9 Booleans + facing) ließen
   den Start abstürzen: Core nutzt jetzt bei Überlauf eine kompakte Property-Kodierung, andere IDs unverändert.
 - **Phase 6 – Release-Build:** `./gradlew :worldedit-neoforge:releaseJar` (auch Teil von `build`) erzeugt
-  `build/libs/FastAsyncWorldEdit-NeoForge-<version>.jar` (~26 MB): Mod-Code, zusammengeführter Core, reine
+  `build/libs/FAWE-NeoForged-<version>.jar` (~26 MB): Mod-Code, zusammengeführter Core, reine
   Java-Bibliotheken relocated nach `com.fastasyncworldedit.libs`; `sqlite-jdbc` und `zstd-jni` (JNI, nicht
   relocatable) als NeoForge-Jar-in-Jar. Geprüft auf einem echten NeoForge-21.1.268-Server (Installer, Java 21) mit
   dem Testpack: Start, 81.521 Zustände, `//set` mit Ordinals > 65.535, `//copy`/`//paste`, `//schem save`/`load`,
   `//undo`, History-DB (SQLite), History-Kompression 9 (zstd), `//regen` (funktioniert bereits).
   - CI: `.github/workflows/build-neoforge.yml` baut `feature/neoforge-*` auf dem Fork und lädt das Jar hoch.
+  - Veröffentlichung als inoffizieller Port „FAWE NeoForged“ (Name, Beschreibung, Autoren, Issue-Link in
+    `neoforge.mods.toml`). Lizenzen im Jar: FAWEs `LICENSE.txt`/`NOTICE.txt` (GPL-3.0) in `META-INF/`, die der
+    Bibliotheken in `META-INF/licenses/` (aus ihren Jars bzw. `src/release/licenses/`, Übersicht `THIRD-PARTY.txt`).
+    Dafür baut `releaseShadowJar` ohne Lizenzdateien, `releaseJar` fügt sie danach an festen Orten hinzu.
 - **LZ4:** Minecraft 1.21.1 liefert `org.lz4:lz4-java:1.8.0` (bekannte Sicherheitslücke, im neueren
   Fork behoben). Beide haben dieselben Klassen, zur Laufzeit gilt Minecrafts Version.
 

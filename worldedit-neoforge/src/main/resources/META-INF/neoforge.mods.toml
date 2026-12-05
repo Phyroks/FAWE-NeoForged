@@ -1,16 +1,23 @@
 modLoader = "javafml"
 loaderVersion = "[4,)"
 license = "GPL-3.0"
-issueTrackerURL = "https://github.com/IntellectualSites/FastAsyncWorldEdit/issues"
+# Unofficial port: issues go to the fork, not to IntellectualSites
+issueTrackerURL = "https://github.com/Phyroks/FastAsyncWorldEdit-NeoForged/issues"
 
 # Mod id "worldedit" on purpose: FAWE is a drop-in replacement for WorldEdit, so mods
-# checking ModList.isLoaded("worldedit") keep working (same as FAWE on Paper).
+# checking ModList.isLoaded("worldedit") keep working (same as FAWE on Paper). It cannot be installed together with
+# WorldEdit for NeoForge.
 [[mods]]
 modId = "worldedit"
 version = "${version}"
-displayName = "FastAsyncWorldEdit"
-description = "Blazingly fast world manipulation for builders, large networks and developers."
-authors = "IntellectualSites, EngineHub"
+displayName = "FAWE NeoForged"
+description = '''
+Unofficial NeoForge port of FastAsyncWorldEdit: fast, asynchronous world editing for NeoForge 1.21.1 servers. Server-side only, works with modded blocks.
+Not affiliated with or supported by IntellectualSites; please report issues to the FAWE NeoForged repository.
+'''
+authors = "Phyroks (NeoForge port)"
+credits = "Based on FastAsyncWorldEdit by IntellectualSites and WorldEdit by EngineHub, both licensed under the GPL-3.0."
+displayURL = "https://github.com/Phyroks/FastAsyncWorldEdit-NeoForged"
 # Server-only mod: clients without FAWE may join.
 displayTest = "IGNORE_ALL_VERSION"
 

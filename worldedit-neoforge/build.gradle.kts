@@ -156,11 +156,13 @@ tasks.matching { it.name == "prepareServerRun" || it.name == "runServer" }.confi
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Release jar: FastAsyncWorldEdit-NeoForge-<version>.jar, runs on a plain NeoForge server.
+// Release jar: FAWE-NeoForged-<version>.jar, runs on a plain NeoForge server.
 // - mod code + merged FAWE core (one jar, see faweCoreJar) + pure-Java libraries, relocated under
 //   com.fastasyncworldedit.libs so they cannot clash with copies in other mods
 // - sqlite-jdbc and zstd-jni load native code via JNI and cannot be relocated: they are nested as NeoForge
 //   jar-in-jar libraries, so NeoForge picks one version if another mod ships them too
+// - licenses: FAWE's LICENSE.txt/NOTICE.txt (GPL-3.0) in META-INF, those of the bundled libraries in
+//   META-INF/licenses/<library>/ (several libraries use the same file names, so they would replace each other)
 // ---------------------------------------------------------------------------------------------------------------
 val nativeLibraries = listOf("org.xerial:sqlite-jdbc", "com.github.luben:zstd-jni")
 
@@ -169,11 +171,29 @@ dependencies {
     "jarJar"(libs.zstd)
 }
 
-val releaseJar by tasks.registering(com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar::class) {
-    group = "build"
-    description = "Builds the standalone FAWE jar for NeoForge servers."
-    archiveFileName.set("FastAsyncWorldEdit-NeoForge-${project.version}.jar")
-    destinationDirectory.set(layout.buildDirectory.dir("libs"))
+val bundledLibraries = faweRuntime.incoming.artifactView {
+    componentFilter { it is ModuleComponentIdentifier }
+}.artifacts
+
+val thirdPartyLicenses = tasks.register<Sync>("thirdPartyLicenses") {
+    description = "Collects the license files of the libraries in the release jar, one directory per library."
+    into(layout.buildDirectory.dir("third-party-licenses"))
+    inputs.files(bundledLibraries.artifactFiles)
+    for (artifact in bundledLibraries.resolvedArtifacts.get()) {
+        val module = (artifact.id.componentIdentifier as ModuleComponentIdentifier).module
+        from(zipTree(artifact.file)) {
+            include("LICENSE*", "NOTICE*", "COPYING*", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/COPYING*")
+            eachFile { path = "$module/$name" }
+            includeEmptyDirs = false
+        }
+    }
+}
+
+// Step 1: everything shadowed together, without any license files (the libraries' would overwrite each other)
+val releaseShadowJar = tasks.register<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("releaseShadowJar") {
+    description = "Builds the release jar without license files (see releaseJar)."
+    archiveFileName.set("FAWE-NeoForged-${project.version}-nolicenses.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("tmp/releaseShadowJar"))
     from(sourceSets.main.map { it.output })
     from(faweCoreJar.map { zipTree(it.archiveFile) })
     from(tasks.named("jarJar"))
@@ -201,8 +221,27 @@ val releaseJar by tasks.registering(com.github.jengelman.gradle.plugins.shadow.t
     relocate("com.intellectualsites.paster", "$libs.paster")
     relocate("com.zaxxer", "$libs.zaxxer")
     relocate("org.anarres", "$libs.anarres")
-    exclude("module-info.class", "META-INF/versions/*/module-info.class", "META-INF/maven/**", "LICENSE*",
-        "META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")
+    exclude("module-info.class", "META-INF/versions/*/module-info.class", "META-INF/maven/**",
+        "META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA",
+        "LICENSE*", "NOTICE*", "COPYING*", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/COPYING*")
+}
+
+// Step 2: add FAWE's license (GPL-3.0) and the libraries' licenses, each in its own place
+val releaseJar = tasks.register<Zip>("releaseJar") {
+    group = "build"
+    description = "Builds the standalone FAWE NeoForged jar for NeoForge servers."
+    archiveFileName.set("FAWE-NeoForged-${project.version}.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("libs"))
+    from(releaseShadowJar.map { zipTree(it.archiveFile) })
+    from(rootProject.files("LICENSE.txt", "NOTICE.txt")) {
+        into("META-INF")
+    }
+    from(thirdPartyLicenses) {
+        into("META-INF/licenses")
+    }
+    from("src/release/licenses") {
+        into("META-INF/licenses")
+    }
 }
 
 tasks.named("assemble") {

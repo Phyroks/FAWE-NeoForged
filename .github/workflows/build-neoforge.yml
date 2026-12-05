@@ -26,5 +26,5 @@ jobs:
       - name: Archive artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: FastAsyncWorldEdit-NeoForge-SNAPSHOT
-          path: worldedit-neoforge/build/libs/FastAsyncWorldEdit-NeoForge-*.jar
+          name: FAWE-NeoForged-SNAPSHOT
+          path: worldedit-neoforge/build/libs/FAWE-NeoForged-*.jar
