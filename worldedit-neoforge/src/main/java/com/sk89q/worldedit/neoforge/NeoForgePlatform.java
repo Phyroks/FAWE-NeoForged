@@ -109,8 +109,14 @@ class NeoForgePlatform extends AbstractPlatform implements MultiUserPlatform {
     //FAWE start
     @Override
     public com.fastasyncworldedit.core.extent.processor.lighting.RelighterFactory getRelighterFactory() {
-        // TODO(phase 4): relighter based on the vanilla light engine (NeoForge has no Starlight).
-        return (relightMode, world, queue) -> com.fastasyncworldedit.core.extent.processor.lighting.NullRelighter.INSTANCE;
+        // FAWE's own relighter (same as on Spigot); NeoForge has no Starlight.
+        return (relightMode, world, queue) -> new com.fastasyncworldedit.core.extent.processor.lighting.NMSRelighter(
+            queue,
+            relightMode != null
+                ? relightMode
+                : com.fastasyncworldedit.core.extent.processor.lighting.RelightMode.valueOf(
+                    com.fastasyncworldedit.core.configuration.Settings.settings().LIGHTING.MODE)
+        );
     }
 
     @Override

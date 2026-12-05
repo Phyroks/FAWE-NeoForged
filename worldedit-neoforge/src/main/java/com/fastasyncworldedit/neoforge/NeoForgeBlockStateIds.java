@@ -25,6 +25,10 @@ public final class NeoForgeBlockStateIds {
 
     private static volatile int[] ordinalToMinecraft;
     private static volatile int[] minecraftToOrdinal;
+    // Same tables with MISSING replaced by 0, in the shape the palette code (NeoForgePlatformAdapter) expects
+    private static int[] paletteOrdinalToMinecraft;
+    private static int[] paletteMinecraftToOrdinal;
+    private static net.minecraft.world.level.block.state.BlockState[] ordinalToState;
 
     private NeoForgeBlockStateIds() {
     }
@@ -40,6 +44,7 @@ public final class NeoForgeBlockStateIds {
             BlockState[] states = BlockTypesCache.states;
             int[] toMinecraft = new int[states.length];
             int[] toOrdinal = new int[Block.BLOCK_STATE_REGISTRY.size()];
+            var toState = new net.minecraft.world.level.block.state.BlockState[states.length];
             Arrays.fill(toMinecraft, MISSING);
             Arrays.fill(toOrdinal, MISSING);
             var blockLookup = BuiltInRegistries.BLOCK.asLookup();
@@ -59,10 +64,14 @@ public final class NeoForgeBlockStateIds {
                 int id = Block.getId(minecraft);
                 toMinecraft[state.getOrdinal()] = id;
                 toOrdinal[id] = state.getOrdinal();
+                toState[state.getOrdinal()] = minecraft;
             }
             long missingMinecraft = Arrays.stream(toOrdinal).filter(i -> i == MISSING).count();
             LOGGER.info("Mapped {} FAWE block states to Minecraft ({} without counterpart, {} Minecraft states unmapped)",
                     states.length - unmapped, unmapped, missingMinecraft);
+            paletteOrdinalToMinecraft = Arrays.stream(toMinecraft).map(i -> i == MISSING ? 0 : i).toArray();
+            paletteMinecraftToOrdinal = Arrays.stream(toOrdinal).map(i -> i == MISSING ? 0 : i).toArray();
+            ordinalToState = toState;
             minecraftToOrdinal = toOrdinal;
             ordinalToMinecraft = toMinecraft;
         }
@@ -73,10 +82,13 @@ public final class NeoForgeBlockStateIds {
      */
     @Nullable
     public static net.minecraft.world.level.block.state.BlockState toMinecraft(BlockState state) {
+        return toMinecraft(state.getOrdinal());
+    }
+
+    @Nullable
+    public static net.minecraft.world.level.block.state.BlockState toMinecraft(int ordinal) {
         init();
-        int ordinal = state.getOrdinal();
-        int id = ordinal < ordinalToMinecraft.length ? ordinalToMinecraft[ordinal] : MISSING;
-        return id == MISSING ? null : Block.stateById(id);
+        return ordinal >= 0 && ordinal < ordinalToState.length ? ordinalToState[ordinal] : null;
     }
 
     /**
@@ -88,6 +100,35 @@ public final class NeoForgeBlockStateIds {
         int id = Block.getId(state);
         int ordinal = id >= 0 && id < minecraftToOrdinal.length ? minecraftToOrdinal[id] : MISSING;
         return ordinal == MISSING ? null : BlockTypesCache.states[ordinal];
+    }
+
+    /**
+     * FAWE ordinal of a Minecraft state, as used in FAWE's {@code char[]} chunk sections. Unknown states become air.
+     */
+    public static char toOrdinalChar(@Nullable net.minecraft.world.level.block.state.BlockState state) {
+        if (state == null) {
+            return BlockTypesCache.ReservedIDs.AIR;
+        }
+        init();
+        int id = Block.getId(state);
+        int ordinal = id >= 0 && id < minecraftToOrdinal.length ? minecraftToOrdinal[id] : MISSING;
+        return ordinal == MISSING ? BlockTypesCache.ReservedIDs.AIR : (char) ordinal;
+    }
+
+    /**
+     * Minecraft state id -> FAWE ordinal (unknown -> 0). Do not modify.
+     */
+    public static int[] ibdToOrdinal() {
+        init();
+        return paletteMinecraftToOrdinal;
+    }
+
+    /**
+     * FAWE ordinal -> Minecraft state id (unknown -> 0). Do not modify.
+     */
+    public static int[] ordinalToIbd() {
+        init();
+        return paletteOrdinalToMinecraft;
     }
 
 }

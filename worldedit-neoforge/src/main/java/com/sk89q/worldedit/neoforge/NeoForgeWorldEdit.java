@@ -297,22 +297,6 @@ public class NeoForgeWorldEdit {
             throw new IllegalStateException(e);
         }
         com.fastasyncworldedit.core.Fawe.setupInjector();
-        disableFastPlacement();
-    }
-
-    /**
-     * Phase 1/2: FAWE's chunk pipeline (World#get) is not ported yet, so every limit must place blocks via
-     * WorldNativeAccess. Applied in memory after the config is loaded.
-     * TODO(phase 3): remove once NeoForgeWorld#get is implemented.
-     */
-    private static void disableFastPlacement() {
-        var limits = com.fastasyncworldedit.core.configuration.Settings.settings().LIMITS;
-        for (String key : limits.getSections()) {
-            limits.get(key).FAST_PLACEMENT = false;
-        }
-        // Actors with fawe.limit.unlimited (e.g. the console) use the built-in MAX limit, not the config.
-        com.fastasyncworldedit.core.limit.FaweLimit.MAX.FAST_PLACEMENT = false;
-        LOGGER.warn("FAWE chunk pipeline not available on NeoForge yet - fast-placement forced off");
     }
 
     @SubscribeEvent

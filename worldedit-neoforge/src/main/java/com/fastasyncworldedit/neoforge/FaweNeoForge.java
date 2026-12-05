@@ -82,9 +82,9 @@ public class FaweNeoForge implements IFawe {
 
     @Override
     public FAWEPlatformAdapterImpl getPlatformAdapter() {
-        // TODO(phase 3): send chunk packets for FAWE's chunk pipeline (Bukkit: NMSAdapter).
-        return (chunk, mask, lighting) -> {
-        };
+        return platformAdapter;
     }
+
+    private final FAWEPlatformAdapterImpl platformAdapter = new NeoForgePlatformAdapter();
 
 }

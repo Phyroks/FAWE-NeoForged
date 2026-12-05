@@ -227,10 +227,7 @@ public class NeoForgeWorld extends AbstractWorld {
 
     @Override
     public IChunkGet get(int chunkX, int chunkZ) {
-        // Phase 3: port of PaperweightGetBlocks. Until then FAWE must run with
-        // "fast-placement: false" so edits go through WorldNativeAccess instead.
-        throw new UnsupportedOperationException(
-            "FAWE chunk pipeline is not implemented on NeoForge yet; set limits.*.fast-placement to false");
+        return new com.fastasyncworldedit.neoforge.NeoForgeGetBlocks(getWorld(), chunkX, chunkZ);
     }
 
     @Override

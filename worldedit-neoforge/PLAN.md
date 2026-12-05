@@ -64,6 +64,9 @@ Tests in Phase 5 auffindbar.
   nach Weltnamen ab → Overworld/Nether teilen sich den Ordner.
 - **`setPermission`:** NeoForges PermissionAPI ist nur lesend → `/wea` (Region-Bypass) wirkungslos.
   Optional über LuckPerms-API lösen.
+- **Phase 3 Stand:** `//set` 4,2 Mio. Blöcke in ~3,2 s (~1,3 Mio./s) in vorher ungeladenen Chunks, Server
+  im Schnitt < 2 ms/Tick, einzelne Ticks bis ~50 ms. Noch nicht getestet: Chunk-Versand an verbundene
+  Spieler, > 10 Mio. Blöcke, Biome-Änderungen, Entities. Die Undo-Meldung fehlte einmal im Log (Ursache offen).
 - **LZ4:** Minecraft 1.21.1 liefert `org.lz4:lz4-java:1.8.0` (bekannte Sicherheitslücke, im neueren
   Fork behoben). Beide haben dieselben Klassen, zur Laufzeit gilt Minecrafts Version.
 
