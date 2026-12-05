@@ -2,7 +2,7 @@ modLoader = "javafml"
 loaderVersion = "[4,)"
 license = "GPL-3.0"
 # Unofficial port: issues go to the fork, not to IntellectualSites
-issueTrackerURL = "https://github.com/Phyroks/FastAsyncWorldEdit-NeoForged/issues"
+issueTrackerURL = "https://github.com/Phyroks/FAWE-NeoForged/issues"
 
 # Mod id "worldedit" on purpose: FAWE is a drop-in replacement for WorldEdit, so mods
 # checking ModList.isLoaded("worldedit") keep working (same as FAWE on Paper). It cannot be installed together with
@@ -17,7 +17,7 @@ Not affiliated with or supported by IntellectualSites; please report issues to t
 '''
 authors = "Phyroks (NeoForge port)"
 credits = "Based on FastAsyncWorldEdit by IntellectualSites and WorldEdit by EngineHub, both licensed under the GPL-3.0."
-displayURL = "https://github.com/Phyroks/FastAsyncWorldEdit-NeoForged"
+displayURL = "https://github.com/Phyroks/FAWE-NeoForged"
 # Server-only mod: clients without FAWE may join.
 displayTest = "IGNORE_ALL_VERSION"
 
