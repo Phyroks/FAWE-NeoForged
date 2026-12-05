@@ -93,8 +93,18 @@ Tests in Phase 5 auffindbar.
   geschrieben (`ae2:fluix_block` → End Stone Brick Stairs). Weg B (umgesetzt): `NeoForgeBlockRegistry#values` meldet
   FAWE nur Blöcke bis 65.520 Zustände (Registry-Reihenfolge, Vanilla zuerst); ausgeschlossene Blöcke sind unbekannt
   (Parser-Fehler), Chunks mit ihnen werden nicht bearbeitet (Fehler im Log, Spieler sieht nur weniger geänderte
-  Blöcke). Testpack: 164 Blöcke (16.001 Zustände), v. a. Create-Deko-Treppen/-Mauern. Weg A (offen, eigene Phase):
-  Core auf `int` umstellen (`char[]` an 180 Stellen in 41 Dateien, Clipboard-/History-Format).
+  Blöcke). Testpack: 164 Blöcke (16.001 Zustände), v. a. Create-Deko-Treppen/-Mauern.
+- **Weg A (umgesetzt, ersetzt Weg B):** Ordinals sind im Core und im NeoForge-Modul `int` (Chunk-Sections, Filter,
+  Masken, Clipboards, Schematic-Reader/-Writer, SIMD auf `IntVector`). Lichtwerte bleiben `char`. Alle 81.522
+  Zustände des Testpacks sind registriert, das Budget ist entfernt.
+  - Das Bukkit-Modul und seine 9 Adapter werden auf diesem Branch nicht mehr gebaut (nicht portiert).
+  - `DiskOptimizedClipboard` Version 3: 4 Bytes pro Block (Version 1/2 lesbar). Max. Volumen ~536 Mio. Blöcke.
+  - `MemoryOptimizedClipboard`: 4 statt 2 Bytes pro Block vor der Kompression (schnitt Ordinals > 65.535 still ab).
+  - Schematic-Writer V2/V3: Paletten-Indizes `int`, V3 schrieb Varints mit max. 14 Bit.
+  - Speicher: Chunk-Sections in FAWE-Queues 16 statt 8 KB. History speichert interne IDs als Varints, unverändert.
+  - Geprüft: Core-Tests (185) grün; Create-/AE2-Blöcke mit Ordinals > 65.535 über `//set`, Vanilla-`setblock` +
+    `//copy`/`//paste`, `//schem save`/`load`, `//undo`; Zählung exakt. Benchmark unverändert (`//set` 2,0 s,
+    `//paste` 3,2 s), Stresstest 8×25 ohne Fehler.
 - **Phase 5 – Benchmark** (Dev-Server, gleiches Testpack, flache Welt, Konsole, 256×64×256 = 4,2 Mio. Blöcke,
   gleiche Koordinaten; WorldEdit 7.3.8 per `runWeServer` in `run-we/`, FAWE per `runServer`):
 
