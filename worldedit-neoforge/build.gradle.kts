@@ -39,6 +39,14 @@ neoForge {
             // FAWE is server-only; no client run configuration on purpose.
             programArgument("--nogui")
         }
+        // Benchmark baseline: same NeoForge server without FAWE, with upstream WorldEdit (and test mods) in
+        // run-we/mods. Not loaded: this project's mods (FAWE uses the same mod id "worldedit").
+        register("weServer") {
+            server()
+            gameDirectory = project.file("run-we")
+            loadedMods = emptySet()
+            programArgument("--nogui")
+        }
     }
 
     mods {
@@ -111,12 +119,22 @@ val faweCoreJar by tasks.registering(Jar::class) {
     exclude("META-INF/MANIFEST.MF", "module-info.class")
 }
 
+// Merged FAWE core + external libraries (without the two project jars, which are in the merged jar). Only for the
+// FAWE run: the weServer baseline brings upstream WorldEdit, whose bundled Rhino clashes with ours.
+val faweDevClasspath: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = false
+}
+
 dependencies {
-    // Merged FAWE core + external libraries (without the two project jars, which are in the merged jar).
-    "additionalRuntimeClasspath"(files(faweCoreJar))
-    "additionalRuntimeClasspath"(files(faweRuntime.incoming.artifactView {
+    faweDevClasspath(files(faweCoreJar))
+    faweDevClasspath(files(faweRuntime.incoming.artifactView {
         componentFilter { it !is ProjectComponentIdentifier }
     }.files))
+}
+
+neoForge.runs.named("server") {
+    additionalRuntimeClasspathConfiguration.extendsFrom(faweDevClasspath)
 }
 
 // A file collection in additionalRuntimeClasspath does not carry the task dependency into the run tasks,

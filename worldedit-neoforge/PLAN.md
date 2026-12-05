@@ -95,6 +95,20 @@ Tests in Phase 5 auffindbar.
   (Parser-Fehler), Chunks mit ihnen werden nicht bearbeitet (Fehler im Log, Spieler sieht nur weniger geänderte
   Blöcke). Testpack: 164 Blöcke (16.001 Zustände), v. a. Create-Deko-Treppen/-Mauern. Weg A (offen, eigene Phase):
   Core auf `int` umstellen (`char[]` an 180 Stellen in 41 Dateien, Clipboard-/History-Format).
+- **Phase 5 – Benchmark** (Dev-Server, gleiches Testpack, flache Welt, Konsole, 256×64×256 = 4,2 Mio. Blöcke,
+  gleiche Koordinaten; WorldEdit 7.3.8 per `runWeServer` in `run-we/`, FAWE per `runServer`):
+
+  | Befehl | WorldEdit | FAWE |
+  |---|---|---|
+  | `//set stone` (Chunks ungeladen) | 38,9 s | 2,8 s |
+  | `//set dirt` | 11,4 s | 1,3 s |
+  | `//replace dirt stone` | 12,1 s | 1,3 s |
+  | `//copy` | 0,4 s | 0,2 s |
+  | `//paste` | 67,0 s | 3,1 s |
+  | `//undo` (Paste) | 15,0 s | 1,3 s |
+
+  WorldEdit blockiert dabei den Server-Thread komplett (in `tick query` unsichtbar, Konsolenbefehle zählen nicht
+  zur Tick-Zeit). FAWE: Server tickt weiter, P99 ≤ 26 ms. Ein Durchlauf je Seite, keine Wiederholungen.
 - **Phase 5 – Blöcke mit vielen Properties** (`immersiveengineering:blueprint_shelf`, 9 Booleans + facing) ließen
   den Start abstürzen: Core nutzt jetzt bei Überlauf eine kompakte Property-Kodierung, andere IDs unverändert.
 - **LZ4:** Minecraft 1.21.1 liefert `org.lz4:lz4-java:1.8.0` (bekannte Sicherheitslücke, im neueren
