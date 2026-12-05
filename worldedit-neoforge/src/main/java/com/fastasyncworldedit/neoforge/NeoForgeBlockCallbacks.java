@@ -124,7 +124,11 @@ public final class NeoForgeBlockCallbacks {
         for (int i = 0; i < 4096; i++) {
             char oldOrdinal = oldArr == null ? 0 : oldArr[i];
             char newOrdinal = newArr[i];
-            if (oldOrdinal != newOrdinal && (flags[oldOrdinal] | flags[newOrdinal]) != 0) {
+            // Unchanged blocks with a block entity too: NeoForgeGetBlocks removed the block entities of all edited
+            // positions before writing, so e.g. a chest set over a chest needs its block entity back
+            if (oldOrdinal != newOrdinal
+                    ? (flags[oldOrdinal] | flags[newOrdinal]) != 0
+                    : (flags[newOrdinal] & HAS_BLOCK_ENTITY) != 0) {
                 positions.add(BlockPos.asLong(bx + (i & 15), by + (i >> 8), bz + ((i >> 4) & 15)));
                 changes.add(oldOrdinal << 16 | newOrdinal);
             }
@@ -140,8 +144,8 @@ public final class NeoForgeBlockCallbacks {
         for (int i = 0; i < positions.size(); i++) {
             int change = changes.getInt(i);
             int oldOrdinal = change >>> 16;
-            if ((flags[oldOrdinal] & MOD_CALLBACKS) == 0) {
-                continue;
+            if ((flags[oldOrdinal] & MOD_CALLBACKS) == 0 || oldOrdinal == (change & 0xFFFF)) {
+                continue; // unchanged blocks get no callbacks, as with vanilla setBlock
             }
             pos.set(positions.getLong(i));
             BlockState newState = NeoForgeBlockStateIds.stateOrAir(change & 0xFFFF);
@@ -175,6 +179,9 @@ public final class NeoForgeBlockCallbacks {
                 if ((flags[newOrdinal] & HAS_BLOCK_ENTITY) != 0) {
                     // like LevelChunk#setBlockState: create, register (ticker) and onLoad the block entity
                     chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.IMMEDIATE);
+                }
+                if (oldOrdinal == newOrdinal) {
+                    continue;
                 }
                 if ((flags[newOrdinal] & MOD_CALLBACKS) != 0) {
                     newState.onPlace(level, pos, NeoForgeBlockStateIds.stateOrAir(oldOrdinal), false);
