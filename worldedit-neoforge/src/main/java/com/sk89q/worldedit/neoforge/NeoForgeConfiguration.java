@@ -22,6 +22,9 @@ package com.sk89q.worldedit.neoforge;
 import com.sk89q.worldedit.util.PropertiesConfiguration;
 
 import java.nio.file.Path;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 public class NeoForgeConfiguration extends PropertiesConfiguration {
 
@@ -33,6 +36,11 @@ public class NeoForgeConfiguration extends PropertiesConfiguration {
      * mods after FAWE's fast chunk writes (see NeoForgeBlockCallbacks).
      */
     public boolean modCallbacks = true;
+    /**
+     * Blocks ({@code modid:block}) or whole mods ({@code modid}) that always go through vanilla's {@code Level#setBlock}
+     * after FAWE's fast write, for mods that hook {@code LevelChunk#setBlockState} directly. Read once at the first edit.
+     */
+    public Set<String> vanillaPath = Set.of();
     //FAWE end
 
     public NeoForgeConfiguration(NeoForgeWorldEdit mod) {
@@ -44,6 +52,10 @@ public class NeoForgeConfiguration extends PropertiesConfiguration {
         creativeEnable = getBool("use-in-creative", false);
         cheatMode = getBool("cheat-mode", false);
         modCallbacks = getBool("fawe-mod-callbacks", true);
+        vanillaPath = getStringSet("fawe-vanilla-path", new String[0]).stream()
+                .map(s -> s.trim().toLowerCase(Locale.ROOT))
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     @Override

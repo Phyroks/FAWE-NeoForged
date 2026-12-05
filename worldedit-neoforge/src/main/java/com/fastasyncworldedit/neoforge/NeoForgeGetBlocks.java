@@ -533,9 +533,8 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
         final LongArrayList sectionStatus = relight ? new LongArrayList() : null;
         final boolean[] emptyFlags = relight ? new boolean[getSectionCount()] : null;
         // Phase 4b: positions that need onRemove/onPlace/block entity creation (NeoForgeBlockCallbacks)
-        final boolean callbacks = NeoForgeBlockCallbacks.enabled();
-        final LongArrayList callbackPositions = callbacks ? new LongArrayList() : null;
-        final LongArrayList callbackChanges = callbacks ? new LongArrayList() : null;
+        final NeoForgeBlockCallbacks.Changes callbackChanges = NeoForgeBlockCallbacks.begin(set.getSideEffectSet());
+        final boolean callbacks = callbackChanges != null;
         synchronized (nmsChunk) {
             LevelChunkSection[] levelChunkSections = nmsChunk.getSections();
 
@@ -625,8 +624,7 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
                                 recordLight(null, setArr, layerNo, null, newSection, lightChecks, sectionStatus, emptyFlags);
                             }
                             if (callbacks) {
-                                NeoForgeBlockCallbacks.collect(null, setArr, chunkX, chunkZ, layerNo,
-                                        callbackPositions, callbackChanges);
+                                NeoForgeBlockCallbacks.collect(callbackChanges, null, setArr, chunkX, chunkZ, layerNo);
                             }
                             continue;
                         } else {
@@ -689,8 +687,7 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
                                             lightChecks, sectionStatus, emptyFlags);
                                 }
                                 if (callbacks) {
-                                    NeoForgeBlockCallbacks.collect(oldArr, setArr, chunkX, chunkZ, layerNo,
-                                            callbackPositions, callbackChanges);
+                                    NeoForgeBlockCallbacks.collect(callbackChanges, oldArr, setArr, chunkX, chunkZ, layerNo);
                                 }
                             }
                         }
@@ -713,13 +710,11 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
 
             // Main-thread tasks, run in this order: mod onRemove, tiles, entity spawns, entity removals, then block
             // entity creation / mod onPlace / neighbour updates
-            final boolean runCallbacks = callbacks && !callbackPositions.isEmpty();
+            final boolean runCallbacks = callbacks && !callbackChanges.isEmpty();
             Runnable[] syncTasks = runCallbacks ? new Runnable[5] : null;
             if (runCallbacks) {
-                syncTasks[0] = () -> NeoForgeBlockCallbacks.beforeTiles(nmsWorld, nmsChunk, callbackPositions,
-                        callbackChanges);
-                syncTasks[4] = () -> NeoForgeBlockCallbacks.afterTiles(nmsWorld, nmsChunk, callbackPositions,
-                        callbackChanges);
+                syncTasks[0] = () -> NeoForgeBlockCallbacks.beforeTiles(nmsWorld, nmsChunk, callbackChanges);
+                syncTasks[4] = () -> NeoForgeBlockCallbacks.afterTiles(nmsWorld, nmsChunk, callbackChanges);
             }
 
             int bx = chunkX << 4;

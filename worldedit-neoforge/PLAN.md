@@ -47,8 +47,8 @@ Lösung (zweigeteilter Pfad):
    `PaperweightPostProcessor`.
 
 Zusätzlich:
-- Config-Liste: Blöcke/Mods, die immer über den Vanilla-`setBlock`-Pfad gehen.
-- Schalter pro Spieler (Korrektheit vor Tempo).
+- Config-Liste: Blöcke/Mods, die immer über den Vanilla-`setBlock`-Pfad gehen. (erledigt: `fawe-vanilla-path`)
+- Schalter pro Spieler (Korrektheit vor Tempo). (erledigt: `//perf neighbors on`)
 - Bei Bedarf gezielte Kompatibilität für einzelne Mods (z. B. Create).
 
 Grenze: Mods mit Mixins direkt in `LevelChunk#setBlockState` werden so nicht erreicht → nur durch
@@ -86,8 +86,18 @@ Tests in Phase 5 auffindbar.
   - Test-Mod `fawe_devprobe` (Source-Set `devprobe`, nur Dev-Server): `/faweprobe` zeigt die Zähler.
     100 Maschinen: placed/loaded 100, removed 100 nach `//set stone`, Capability-Listener ausgelöst,
     nach `//undo` wieder da. 262.144 Maschinen: längster Tick ~15 ms. `//set stone` 4,2 Mio. weiter 2,3 s.
-  - Offen: Config-Liste „immer Vanilla-Pfad“, Schalter pro Spieler, Nachbar-Updates für Mod-Blöcke neben
-    geänderten Vanilla-Blöcken (z. B. Kabel neben neu gesetztem Stein).
+  - Nachbar-Updates: Mod-Blöcke, die auf Nachbarn reagieren (überschreiben `neighborChanged`/`updateShape`,
+    `onPlace`/`onRemove` oder haben eine Block-Entity), bekommen neben geänderten Vanilla-Blöcken `neighborChanged` und
+    ein Shape-Update, auch über Chunk-Grenzen. Vorab prüft die Palette jeder betroffenen Section und ihrer 6 Nachbarn
+    (`maybeHas`), ob solche Blöcke vorkommen, sonst kostet es nichts. Geprüft: 10 Maschinen neben 10 neuen Steinen →
+    10 Meldungen, +1 über die Chunk-Grenze, `//undo` gleich. Benchmark unverändert (`//set` erneut 1,29 s, `//undo` 1,41 s).
+  - Liste „immer Vanilla-Pfad“: `fawe-vanilla-path=modid,modid:block` (worldedit.properties, gelesen beim ersten Edit).
+    Diese Blöcke werden schnell geschrieben, dann auf dem Main-Thread kurz auf den alten Zustand zurückgesetzt und über
+    `Level#setBlock` gesetzt → erreicht auch Mixins in `LevelChunk#setBlockState`. Geprüft: 25 Maschinen placed/loaded 25.
+  - Schalter pro Spieler: `//perf neighbors on` schickt alle geänderten Blöcke der Session über denselben Vanilla-Pfad
+    (Korrektheit vor Tempo, Main-Thread-Last wie bei WorldEdit). Geprüft: Sand fällt mit, schwebt ohne.
+    Core-Fix dafür: `EditSessionBuilder` hängt `getPlatformPlacementProcessor` nur an, wenn er nicht `null` ist.
+  - Stresstest (4 Threads) sauber, mit und ohne Vanilla-Liste.
 - **Phase 5 – Grenze von 65.536 Blockzuständen:** FAWE speichert Zustände als `char` (Chunks, Clipboard, History).
   Testpack (Create, Mekanism, AE2, IE): 81.521 Zustände. Ordinals > 65.535 wurden still als anderer Block
   geschrieben (`ae2:fluix_block` → End Stone Brick Stairs). Weg B (umgesetzt): `NeoForgeBlockRegistry#values` meldet
