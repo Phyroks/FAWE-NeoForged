@@ -40,12 +40,12 @@ CUBES = [
 ]
 
 
-def grid(fade):
+def grid(fade, w, h):
     lines = []
-    for x in range(0, W + 1, 72):
-        lines.append(f'<line x1="{x}" y1="0" x2="{x}" y2="{H}"/>')
-    for y in range(0, H + 1, 72):
-        lines.append(f'<line x1="0" y1="{y}" x2="{W}" y2="{y}"/>')
+    for x in range(0, w + 1, 72):
+        lines.append(f'<line x1="{x}" y1="0" x2="{x}" y2="{h}"/>')
+    for y in range(0, h + 1, 72):
+        lines.append(f'<line x1="0" y1="{y}" x2="{w}" y2="{y}"/>')
     mask = ' mask="url(#fade)"' if fade else ""
     return (f'<g stroke="{ACCENT}" stroke-opacity="0.32" stroke-width="2"{mask}>' + "".join(lines) + "</g>")
 
@@ -102,23 +102,23 @@ def icon(x, y, size):
     return f'<g shape-rendering="crispEdges">{"".join(rects)}</g>'
 
 
-def svg(body, fade):
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">
+def svg(body, fade, w=W, h=H, radius=28):
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">
 <defs>
-  <clipPath id="round"><rect width="{W}" height="{H}" rx="28"/></clipPath>
+  <clipPath id="round"><rect width="{w}" height="{h}" rx="{radius}"/></clipPath>
   <linearGradient id="fadeGradient" x1="0" y1="0" x2="1" y2="0">
     <stop offset="0.3" stop-color="#fff" stop-opacity="0"/>
     <stop offset="0.8" stop-color="#fff" stop-opacity="1"/>
   </linearGradient>
-  <mask id="fade"><rect width="{W}" height="{H}" fill="url(#fadeGradient)"/></mask>
+  <mask id="fade"><rect width="{w}" height="{h}" fill="url(#fadeGradient)"/></mask>
   <radialGradient id="glow" cx="0.5" cy="0.5" r="0.6">
     <stop offset="0" stop-color="{ACCENT}" stop-opacity="0.10"/>
     <stop offset="1" stop-color="{ACCENT}" stop-opacity="0"/>
   </radialGradient>
 </defs>
 <g clip-path="url(#round)">
-  <rect width="{W}" height="{H}" fill="{BG}"/>
-  {grid(fade)}
+  <rect width="{w}" height="{h}" fill="{BG}"/>
+  {grid(fade, w, h)}
   {body}
 </g>
 </svg>
@@ -148,19 +148,95 @@ def section(index, title, subtitle):
     return svg(body, fade=True)
 
 
-def render(name, content):
-    path = os.path.join(OUT, f"banner-{name}")
+FEATURED_W, FEATURED_H = 1920, 1080
+FEATURED_CHIPS = ["NeoForge 1.21.1", "Server-side only", "Modded blocks", "LuckPerms", "GPL-3.0"]
+# Messages as WorldEdit prints them (lang/strings.json) for a 128 x 256 x 128 selection (4,194,304 blocks)
+FEATURED_CHAT = [
+    "First position set to (0, -64, 0).",
+    "Second position set to (127, 191, 127) (4194304).",
+    "Operation completed (4194304).",
+]
+FEATURED_INPUT = "//undo"
+# Pixel cubes inside the window, in cells
+FEATURED_WINDOW_CUBES = [(128, 62, 12), (146, 76, 6), (120, 86, 6)]
+MONO = "JetBrainsMono Nerd Font Mono"
+# Measured on the test server: //set and //undo of the selection above
+FEATURED_STATS = [("Blocks changed", "4,194,304"), ("//set", "≈ 2 s"), ("//undo", "≈ 1.5 s")]
+WE_PURPLE = "#ff55ff"  # WorldEdit's info colour in chat (light purple)
+
+
+def featured():
+    """Featured gallery image (16:9), laid out like the minecore one: logo, tagline, chips and a window below."""
+    w, h = FEATURED_W, FEATURED_H
+    # logo and name
+    size, title_w, gap = 128, 925, 32
+    left = (w - size - gap - title_w) / 2
+    head = (icon(left, 84, size)
+            + f'<text x="{left + size + gap}" y="186" font-family="{FONT}" font-weight="800" font-size="104" '
+              f'fill="{TITLE}">FAWE NeoForged</text>'
+            + f'<text x="{w / 2}" y="282" text-anchor="middle" font-family="{FONT}" font-weight="500" font-size="40" '
+              f'fill="{SUBTITLE}">Fast, asynchronous world editing for NeoForge servers.</text>'
+            + f'<text x="{w / 2}" y="332" text-anchor="middle" font-family="{FONT}" font-weight="500" font-size="40" '
+              f'fill="{SUBTITLE}">Millions of blocks in seconds, modded blocks included.</text>')
+    # chips
+    chip_widths = [len(text) * 15 + 56 for text in FEATURED_CHIPS]
+    x = (w - sum(chip_widths) - 14 * (len(chip_widths) - 1)) / 2
+    chips = ""
+    for text, chip_w in zip(FEATURED_CHIPS, chip_widths):
+        chips += (f'<rect x="{x}" y="380" width="{chip_w}" height="56" rx="28" fill="#1f1f1f" stroke="#3a3a3a" '
+                  f'stroke-width="2"/>'
+                  f'<text x="{x + chip_w / 2}" y="418" text-anchor="middle" font-family="{FONT}" font-weight="500" '
+                  f'font-size="28" fill="#e5e5e5">{text}</text>')
+        x += chip_w + 14
+    # large outlined cube behind the window, bottom right
+    cx, cy, s = 1790, 790, 190
+    deco = (f'<g fill="none" stroke="{ACCENT}" stroke-opacity="0.55" stroke-width="3" stroke-linejoin="round">'
+            f'<polygon points="{cx},{cy} {cx + s},{cy + s / 2} {cx},{cy + s} {cx - s},{cy + s / 2}"/>'
+            f'<polyline points="{cx - s},{cy + s / 2} {cx - s},{cy + 1.5 * s} {cx},{cy + 2 * s} {cx + s},{cy + 1.5 * s}"/>'
+            f'<line x1="{cx}" y1="{cy + s}" x2="{cx}" y2="{cy + 2 * s}"/></g>')
+    # window: title bar, chat with WorldEdit's messages, the edited blocks on the right
+    wx, wy, ww = 310, 490, 1300
+    window = (f'<rect x="{wx}" y="{wy}" width="{ww}" height="{h - wy + 40}" rx="18" fill="#141414" stroke="#2e2e2e" '
+              f'stroke-width="2"/>'
+              f'<line x1="{wx}" y1="{wy + 52}" x2="{wx + ww}" y2="{wy + 52}" stroke="#2e2e2e" stroke-width="2"/>'
+              + "".join(f'<circle cx="{wx + 26 + i * 22}" cy="{wy + 26}" r="7" fill="#3f3f46"/>' for i in range(3))
+              + f'<rect x="{wx + 106}" y="{wy + 10}" width="460" height="32" rx="8" fill="#1f1f1f"/>'
+              f'<text x="{wx + 122}" y="{wy + 33}" font-family="{FONT}" font-weight="500" font-size="20" '
+              f'fill="#a1a1aa">Minecraft 1.21.1 · NeoForge server</text>'
+              f'<rect x="{wx + 30}" y="{wy + 80}" width="760" height="{len(FEATURED_CHAT) * 46 + 24}" fill="#000" '
+              f'fill-opacity="0.45"/>'
+              + "".join(f'<text x="{wx + 46}" y="{wy + 120 + i * 46}" font-family="{MONO}" font-size="24" '
+                        f'fill="{WE_PURPLE}">{line}</text>' for i, line in enumerate(FEATURED_CHAT))
+              + f'<rect x="{wx + 30}" y="{wy + 80 + len(FEATURED_CHAT) * 46 + 40}" width="760" height="48" fill="#000" '
+              f'fill-opacity="0.6"/>'
+              f'<text x="{wx + 46}" y="{wy + 80 + len(FEATURED_CHAT) * 46 + 72}" font-family="{MONO}" font-size="24" '
+              f'fill="#ffffff">{FEATURED_INPUT}<tspan fill="#a1a1aa">_</tspan></text>'
+              + "".join(f'<rect x="{wx + 30 + i * 260}" y="{wy + 340}" width="240" height="130" rx="14" fill="#1b1b1b" '
+                        f'stroke="#2e2e2e" stroke-width="2"/>'
+                        f'<text x="{wx + 52 + i * 260}" y="{wy + 380}" font-family="{FONT}" font-weight="500" '
+                        f'font-size="22" fill="#a1a1aa">{label}</text>'
+                        f'<text x="{wx + 52 + i * 260}" y="{wy + 436}" font-family="{FONT}" font-weight="800" '
+                        f'font-size="36" fill="{ACCENT if i else TITLE}">{value}</text>'
+                        for i, (label, value) in enumerate(FEATURED_STATS))
+              + cubes(FEATURED_WINDOW_CUBES))
+    body = f'<rect width="{w}" height="{h}" fill="url(#glow)"/>' + deco + head + chips + window
+    return svg(body, fade=False, w=w, h=h, radius=0)
+
+
+def render(name, content, w=W, h=H):
+    path = os.path.join(OUT, name)
     with open(path + ".svg", "w") as f:
         f.write(content)
-    subprocess.run(["rsvg-convert", "-w", str(W), "-h", str(H), path + ".svg", "-o", path + ".png"], check=True)
+    subprocess.run(["rsvg-convert", "-w", str(w), "-h", str(h), path + ".svg", "-o", path + ".png"], check=True)
     os.remove(path + ".svg")
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    render("fawe-neoforged", header())
+    render("featured", featured(), FEATURED_W, FEATURED_H)
+    render("banner-fawe-neoforged", header())
     for i, (name, title, subtitle) in enumerate(SECTIONS):
-        render(name, section(i, title.replace("&", "&amp;"), subtitle))
+        render(f"banner-{name}", section(i, title.replace("&", "&amp;"), subtitle))
 
 
 if __name__ == "__main__":
