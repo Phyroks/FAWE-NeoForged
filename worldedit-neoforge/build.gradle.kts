@@ -81,10 +81,40 @@ dependencies {
     // adventure-api's module-info requires org.jetbrains.annotations, but it is not a POM dependency
     // (Paper provides it). Without it the NeoForge module layer fails to resolve.
     faweRuntime("org.jetbrains:annotations:26.1.0")
+    // FAWE's history database (RollbackOptimizedHistory, used for //undo and //rollback) needs SQLite.
+    // Paper ships the driver; NeoForge does not. slf4j-api is provided by Minecraft.
+    faweRuntime("org.xerial:sqlite-jdbc:3.54.1.0") { isTransitive = false }
 }
 
-configurations.named("additionalRuntimeClasspath") {
-    extendsFrom(faweRuntime)
+// worldedit-core and worldedit-libs:core share a package (FAWE overrides StyleSerializer in
+// ...text.serializer.gson). In NeoForge's module layer a package may only live in one module, so - like the
+// Paper jar - both are merged into a single jar. worldedit-core comes first so FAWE's overrides win.
+evaluationDependsOn(":worldedit-core")
+evaluationDependsOn(":worldedit-libs:core")
+
+val faweCoreJar by tasks.registering(Jar::class) {
+    archiveFileName.set("fawe-core-merged.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("fawe-dev"))
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    val coreJar = project(":worldedit-core").tasks.named<Jar>("jar").flatMap { it.archiveFile }
+    val libsJar = project(":worldedit-libs:core").tasks.named<Jar>("jar").flatMap { it.archiveFile }
+    from(coreJar.map { zipTree(it) })
+    from(libsJar.map { zipTree(it) })
+    exclude("META-INF/MANIFEST.MF", "module-info.class")
+}
+
+dependencies {
+    // Merged FAWE core + external libraries (without the two project jars, which are in the merged jar).
+    "additionalRuntimeClasspath"(files(faweCoreJar))
+    "additionalRuntimeClasspath"(files(faweRuntime.incoming.artifactView {
+        componentFilter { it !is ProjectComponentIdentifier }
+    }.files))
+}
+
+// A file collection in additionalRuntimeClasspath does not carry the task dependency into the run tasks,
+// so without this a changed worldedit-core would silently run with a stale merged jar.
+tasks.matching { it.name == "prepareServerRun" || it.name == "runServer" }.configureEach {
+    dependsOn(faweCoreJar)
 }
 
 // worldedit-core pins newer Guava/Gson/FastUtil (matching current Paper). On a NeoForge 1.21.1 server only

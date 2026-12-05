@@ -65,10 +65,8 @@ public class NeoForgeWorldNativeAccess implements WorldNativeAccess<LevelChunk, 
 
     @Override
     public BlockState toNative(com.sk89q.worldedit.world.block.BlockState state) {
-        int stateId = BlockStateIdAccess.getBlockStateId(state);
-        return BlockStateIdAccess.isValidInternalId(stateId)
-            ? Block.stateById(stateId)
-            : NeoForgeAdapter.adapt(state);
+        //FAWE: FAWE's internal id is not Minecraft's state id; always go through the ordinal mapping
+        return NeoForgeAdapter.adapt(state);
     }
 
     @Override

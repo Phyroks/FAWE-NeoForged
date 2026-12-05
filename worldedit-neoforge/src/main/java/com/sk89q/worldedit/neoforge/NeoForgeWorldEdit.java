@@ -277,13 +277,62 @@ public class NeoForgeWorldEdit {
         if (Files.exists(delChunks)) {
             ChunkDeleter.runFromFile(delChunks, true);
         }
+        //FAWE start - must run on the server thread: Fawe remembers the calling thread as main thread
+        setupFawe(event.getServer());
+        //FAWE end
     }
+
+    //FAWE start
+    private com.fastasyncworldedit.neoforge.NeoForgeTaskManager faweTaskManager;
+
+    private void setupFawe(MinecraftServer server) {
+        if (com.fastasyncworldedit.core.Fawe.instance() != null) {
+            return;
+        }
+        faweTaskManager = new com.fastasyncworldedit.neoforge.NeoForgeTaskManager();
+        try {
+            com.fastasyncworldedit.core.Fawe.set(
+                new com.fastasyncworldedit.neoforge.FaweNeoForge(workingDir, server, faweTaskManager));
+        } catch (javax.management.InstanceAlreadyExistsException e) {
+            throw new IllegalStateException(e);
+        }
+        com.fastasyncworldedit.core.Fawe.setupInjector();
+        disableFastPlacement();
+    }
+
+    /**
+     * Phase 1/2: FAWE's chunk pipeline (World#get) is not ported yet, so every limit must place blocks via
+     * WorldNativeAccess. Applied in memory after the config is loaded.
+     * TODO(phase 3): remove once NeoForgeWorld#get is implemented.
+     */
+    private static void disableFastPlacement() {
+        var limits = com.fastasyncworldedit.core.configuration.Settings.settings().LIMITS;
+        for (String key : limits.getSections()) {
+            limits.get(key).FAST_PLACEMENT = false;
+        }
+        // Actors with fawe.limit.unlimited (e.g. the console) use the built-in MAX limit, not the config.
+        com.fastasyncworldedit.core.limit.FaweLimit.MAX.FAST_PLACEMENT = false;
+        LOGGER.warn("FAWE chunk pipeline not available on NeoForge yet - fast-placement forced off");
+    }
+
+    @SubscribeEvent
+    public void serverTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+        if (faweTaskManager != null) {
+            faweTaskManager.onServerTick();
+        }
+    }
+    //FAWE end
 
     @SubscribeEvent
     public void serverStopping(ServerStoppingEvent event) {
         WorldEdit worldEdit = WorldEdit.getInstance();
         worldEdit.getSessionManager().unload();
         WorldEdit.getInstance().getEventBus().post(new PlatformUnreadyEvent(platform));
+        //FAWE start
+        if (faweTaskManager != null) {
+            faweTaskManager.shutdown();
+        }
+        //FAWE end
     }
 
     @SubscribeEvent
@@ -403,7 +452,9 @@ public class NeoForgeWorldEdit {
         event.setCanceled(true);
         WorldEdit.getInstance().getEventBus().post(new com.sk89q.worldedit.event.platform.CommandEvent(
             adaptCommandSource(parseResults.getContext().getSource()),
-            "/" + parseResults.getReader().getString()
+            //FAWE: no extra "/" prefix (same format as Bukkit, e.g. "/pos1 0,0,0"). FAWE's handleCommand looks
+            // up the first token directly, so "//pos1" would not be found and the command silently ignored.
+            parseResults.getReader().getString()
         ));
     }
 

@@ -105,7 +105,16 @@ public class NeoForgeCommandSender extends AbstractNonPlayerActor {
 
     private void sendMessage(net.minecraft.network.chat.Component textComponent) {
         this.sender.sendSystemMessage(textComponent);
+        //FAWE start - FAWE runs queued commands asynchronously. RCON only returns output produced while the
+        // command executes, so async replies (incl. errors) would be lost. Mirror them to the server log.
+        if (this.sender.source instanceof net.minecraft.server.rcon.RconConsoleSource) {
+            LOGGER.info("[RCON] {}", textComponent.getString());
+        }
+        //FAWE end
     }
+
+    private static final org.apache.logging.log4j.Logger LOGGER =
+        com.sk89q.worldedit.internal.util.LogManagerCompat.getLogger();
 
     @Override
     public String[] getGroups() {

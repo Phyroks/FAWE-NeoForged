@@ -184,22 +184,18 @@ public final class NeoForgeAdapter {
         return props;
     }
 
+    //FAWE start - FAWE's internal id is its own ordinal, not Minecraft's state id (see NeoForgeBlockStateIds)
     public static net.minecraft.world.level.block.state.BlockState adapt(BlockState blockState) {
-        int blockStateId = BlockStateIdAccess.getBlockStateId(blockState);
-        if (!BlockStateIdAccess.isValidInternalId(blockStateId)) {
-            return NeoForgeTransmogrifier.transmogToMinecraft(blockState);
-        }
-        return Block.stateById(blockStateId);
+        net.minecraft.world.level.block.state.BlockState minecraft =
+            com.fastasyncworldedit.neoforge.NeoForgeBlockStateIds.toMinecraft(blockState);
+        return minecraft != null ? minecraft : NeoForgeTransmogrifier.transmogToMinecraft(blockState);
     }
 
     public static BlockState adapt(net.minecraft.world.level.block.state.BlockState blockState) {
-        int blockStateId = Block.getId(blockState);
-        BlockState worldEdit = BlockStateIdAccess.getBlockStateById(blockStateId);
-        if (worldEdit == null) {
-            return NeoForgeTransmogrifier.transmogToWorldEdit(blockState);
-        }
-        return worldEdit;
+        BlockState worldEdit = com.fastasyncworldedit.neoforge.NeoForgeBlockStateIds.toFawe(blockState);
+        return worldEdit != null ? worldEdit : NeoForgeTransmogrifier.transmogToWorldEdit(blockState);
     }
+    //FAWE end
 
     public static Block adapt(BlockType blockType) {
         return BuiltInRegistries.BLOCK.get(ResourceLocation.parse(blockType.id()));
