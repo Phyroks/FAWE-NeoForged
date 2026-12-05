@@ -33,6 +33,8 @@ val devprobe: SourceSet = sourceSets.create("devprobe")
 dependencies {
     // /faweprobe stress drives FAWE edit sessions from several threads through the WorldEdit API
     "devprobeCompileOnly"(project(":worldedit-core"))
+    // /faweprobe permtest adapts a fake player with the mod's NeoForgeAdapter
+    "devprobeCompileOnly"(sourceSets.main.get().output)
 }
 
 neoForge {

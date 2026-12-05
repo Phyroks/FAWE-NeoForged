@@ -441,6 +441,9 @@ public class NeoForgeWorldEdit {
     public void onPlayerLogOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             debouncer.clearInteraction(adaptPlayer(player));
+            //FAWE start - permissions set by /wea or //tips last until logout, as on Bukkit
+            com.fastasyncworldedit.neoforge.NeoForgePermissionOverrides.clear(player.getUUID());
+            //FAWE end
 
             WorldEdit.getInstance().getEventBus()
                 .post(new SessionIdleEvent(new NeoForgePlayer.SessionKeyImpl(player)));

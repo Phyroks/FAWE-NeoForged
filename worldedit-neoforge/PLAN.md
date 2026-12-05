@@ -70,6 +70,14 @@ Tests in Phase 5 auffindbar.
   nach Weltnamen ab → Overworld/Nether teilen sich den Ordner.
 - **`setPermission`:** NeoForges PermissionAPI ist nur lesend → `/wea` (Region-Bypass) wirkungslos.
   Optional über LuckPerms-API lösen.
+  - **Erledigt:** `NeoForgePermissionOverrides` hält gesetzte Rechte pro Spieler im Speicher bis zum Logout (wie ein
+    Bukkit-Permission-Attachment) und hat Vorrang vor dem Provider; `fawe.bypass` vererbt wie in FAWEs plugin.yml an
+    `fawe.bypass.regions` und `fawe.limit.unlimited`. Wirkt für `/wea` und `//tips`. Kein LuckPerms nötig.
+    Geprüft mit `/faweprobe permtest` (FakePlayer, kein OP): vorher kein Bypass, nach `/wea` Bypass + unlimited,
+    Edit setzt 16 Blöcke; nach erneutem `/wea` wird der Edit abgelehnt („No allowed region“); nach Logout zurückgesetzt.
+  - Hinweis: Der einzige Provider ist `VanillaPermissionsProvider` (OP = alle Rechte). Rechte für Nicht-OPs über
+    NeoForges PermissionAPI (z. B. LuckPerms) gibt es noch nicht. Region-Manager (WorldGuard, PlotSquared) existieren
+    auf NeoForge nicht: Spieler ohne Bypass dürfen deshalb nirgends editieren, OPs haben den Bypass standardmäßig.
 - **Phase 3 Stand:** `//set` 4,2 Mio. Blöcke in ~3,2 s (~1,3 Mio./s) in vorher ungeladenen Chunks, Server
   im Schnitt < 2 ms/Tick, einzelne Ticks bis ~50 ms. Noch nicht getestet: Chunk-Versand an verbundene
   Spieler, > 10 Mio. Blöcke, Biome-Änderungen, Entities. Die Undo-Meldung fehlte einmal im Log (Ursache offen).

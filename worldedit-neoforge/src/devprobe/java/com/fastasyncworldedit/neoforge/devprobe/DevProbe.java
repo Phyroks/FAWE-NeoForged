@@ -76,6 +76,10 @@ public final class DevProbe {
                     ctx.getSource().sendSuccess(() -> Component.literal("reset"), false);
                     return 1;
                 }))
+                .then(Commands.literal("permtest").executes(ctx -> {
+                    PermTest.run(ctx.getSource().getServer().overworld(), result -> LOGGER.info("faweprobe permtest {}", result));
+                    return 1;
+                }))
                 .then(Commands.literal("stresscheck").executes(ctx -> {
                     String result = Stress.check(ctx.getSource().getServer().overworld());
                     ctx.getSource().sendSuccess(() -> Component.literal(result), false);

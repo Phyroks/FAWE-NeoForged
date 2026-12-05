@@ -196,6 +196,12 @@ public class NeoForgePlayer extends AbstractPlayerActor {
 
     @Override
     public boolean hasPermission(String perm) {
+        //FAWE start - permissions set by FAWE (/wea, //tips) win over the provider
+        Boolean override = com.fastasyncworldedit.neoforge.NeoForgePermissionOverrides.get(player.getUUID(), perm);
+        if (override != null) {
+            return override;
+        }
+        //FAWE end
         return NeoForgeWorldEdit.inst.getPermissionsProvider().hasPermission(player, perm);
     }
 
@@ -216,8 +222,8 @@ public class NeoForgePlayer extends AbstractPlayerActor {
 
     @Override
     public void setPermission(String permission, boolean value) {
-        // TODO(phase 2): NeoForge's PermissionAPI is read-only. Needed for /wea (region bypass);
-        //  implement via LuckPerms API if present.
+        // NeoForge's PermissionAPI is read-only: kept in memory until logout, like a Bukkit permission attachment
+        com.fastasyncworldedit.neoforge.NeoForgePermissionOverrides.set(player.getUUID(), permission, value);
     }
     //FAWE end
 
