@@ -67,7 +67,7 @@ public class BitSetBlocks implements IChunkSet {
     }
 
     @Override
-    public void setBlocks(int layer, char[] data) {
+    public void setBlocks(int layer, int[] data) {
         layer -= minSectionPosition;
         row.reset(layer);
         int by = layer << 4;
@@ -137,12 +137,12 @@ public class BitSetBlocks implements IChunkSet {
     }
 
     @Override
-    public char[] load(int layer) {
+    public int[] load(int layer) {
         layer -= minSectionPosition;
-        char[] arr = FaweCache.INSTANCE.SECTION_BITS_TO_CHAR.get();
+        int[] arr = FaweCache.INSTANCE.SECTION_BITS_TO_INT.get();
         MemBlockSet.IRow nullRowY = row.getRow(layer);
         if (nullRowY instanceof MemBlockSet.RowY rowY) {
-            char value = blockState.getOrdinalChar();
+            int value = blockState.getOrdinal();
             long[] bits = rowY.getBits();
             for (int y = 0, longIndex = 0, blockIndex = 0; y < 16; y++) {
                 for (int z = 0; z < 16; z += 4, longIndex++, blockIndex += 64) {
@@ -152,7 +152,7 @@ public class BitSetBlocks implements IChunkSet {
                             Arrays.fill(arr, blockIndex, blockIndex + 64, value);
                             continue;
                         }
-                        Arrays.fill(arr, Character.MIN_VALUE);
+                        Arrays.fill(arr, 0);
                         do {
                             final long lowBit = Long.lowestOneBit(bitBuffer);
                             final int bitIndex = Long.bitCount(lowBit - 1);
@@ -170,7 +170,7 @@ public class BitSetBlocks implements IChunkSet {
     // No need to do anything different
     @Nullable
     @Override
-    public char[] loadIfPresent(final int layer) {
+    public int[] loadIfPresent(final int layer) {
         return load(layer);
     }
 

@@ -38,10 +38,10 @@ public class ThreadUnsafeCharBlocks implements IChunkSet, IBlocks {
 
     private static final Logger LOGGER = LogManagerCompat.getLogger();
 
-    private final char defaultOrdinal;
+    private final int defaultOrdinal;
     private final int chunkX;
     private final int chunkZ;
-    private char[][] blocks;
+    private int[][] blocks;
     private int minSectionPosition;
     private int maxSectionPosition;
     private int sectionCount;
@@ -62,7 +62,7 @@ public class ThreadUnsafeCharBlocks implements IChunkSet, IBlocks {
      * @since 2.6.2
      */
     ThreadUnsafeCharBlocks(
-            char[][] blocks,
+            int[][] blocks,
             int minSectionPosition,
             int maxSectionPosition,
             BiomeType[][] biomes,
@@ -73,7 +73,7 @@ public class ThreadUnsafeCharBlocks implements IChunkSet, IBlocks {
             HashSet<FaweCompoundTag> entities,
             HashSet<UUID> entityRemoves,
             Map<HeightMapType, int[]> heightMaps,
-            char defaultOrdinal,
+            int defaultOrdinal,
             boolean fastMode,
             int bitMask,
             SideEffectSet sideEffectSet,
@@ -106,19 +106,19 @@ public class ThreadUnsafeCharBlocks implements IChunkSet, IBlocks {
     }
 
     @Override
-    public char[] load(int layer) {
+    public int[] load(int layer) {
         updateSectionIndexRange(layer);
         layer -= minSectionPosition;
-        char[] arr = blocks[layer];
+        int[] arr = blocks[layer];
         if (arr == null) {
-            arr = blocks[layer] = new char[FaweCache.INSTANCE.BLOCKS_PER_LAYER];
+            arr = blocks[layer] = new int[FaweCache.INSTANCE.BLOCKS_PER_LAYER];
         }
         return arr;
     }
 
     @Nullable
     @Override
-    public char[] loadIfPresent(int layer) {
+    public int[] loadIfPresent(int layer) {
         if (layer < minSectionPosition || layer > maxSectionPosition) {
             return null;
         }
@@ -198,7 +198,7 @@ public class ThreadUnsafeCharBlocks implements IChunkSet, IBlocks {
         return chunkZ;
     }
 
-    public char get(int x, int y, int z) {
+    public int get(int x, int y, int z) {
         int layer = (y >> 4);
         if (!hasSection(layer)) {
             return defaultOrdinal;
@@ -242,7 +242,7 @@ public class ThreadUnsafeCharBlocks implements IChunkSet, IBlocks {
         return setBiome(position.x(), position.y(), position.z(), biome);
     }
 
-    public void set(int x, int y, int z, char value) {
+    public void set(int x, int y, int z, int value) {
         final int layer = (y >> 4) - minSectionPosition;
         final int index = (y & 15) << 8 | z << 4 | x;
         try {
@@ -257,13 +257,13 @@ public class ThreadUnsafeCharBlocks implements IChunkSet, IBlocks {
     @Override
     public <T extends BlockStateHolder<T>> boolean setBlock(int x, int y, int z, T holder) {
         updateSectionIndexRange(y >> 4);
-        set(x, y, z, holder.getOrdinalChar());
+        set(x, y, z, holder.getOrdinal());
         holder.applyTileEntity(this, x, y, z);
         return true;
     }
 
     @Override
-    public void setBlocks(int layer, char[] data) {
+    public void setBlocks(int layer, int[] data) {
         updateSectionIndexRange(layer);
         layer -= minSectionPosition;
         this.blocks[layer] = data;
@@ -446,7 +446,7 @@ public class ThreadUnsafeCharBlocks implements IChunkSet, IBlocks {
 
     @Override
     public IChunkSet reset() {
-        blocks = new char[sectionCount][];
+        blocks = new int[sectionCount][];
         biomes = new BiomeType[sectionCount][];
         light = new char[sectionCount][];
         skyLight = new char[sectionCount][];
@@ -465,9 +465,9 @@ public class ThreadUnsafeCharBlocks implements IChunkSet, IBlocks {
 
     @Override
     public IChunkSet createCopy() {
-        char[][] blocksCopy = new char[sectionCount][];
+        int[][] blocksCopy = new int[sectionCount][];
         for (int i = 0; i < sectionCount; i++) {
-            blocksCopy[i] = new char[FaweCache.INSTANCE.BLOCKS_PER_LAYER];
+            blocksCopy[i] = new int[FaweCache.INSTANCE.BLOCKS_PER_LAYER];
             if (blocks[i] != null) {
                 System.arraycopy(blocks[i], 0, blocksCopy[i], 0, FaweCache.INSTANCE.BLOCKS_PER_LAYER);
             }
@@ -541,7 +541,7 @@ public class ThreadUnsafeCharBlocks implements IChunkSet, IBlocks {
     }
 
     private void resizeSectionsArrays(int layer, int diff, boolean appendNew) {
-        char[][] tmpBlocks = new char[sectionCount][];
+        int[][] tmpBlocks = new int[sectionCount][];
         int destPos = appendNew ? 0 : diff;
         System.arraycopy(blocks, 0, tmpBlocks, destPos, blocks.length);
         blocks = tmpBlocks;

@@ -1,7 +1,6 @@
 package com.fastasyncworldedit.neoforge;
 
 import com.sk89q.worldedit.neoforge.NeoForgeWorldEdit;
-import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -106,31 +105,31 @@ public final class NeoForgeBlockCallbacks {
      * Record changed positions of one section that need callbacks.
      *
      * @param oldArr  previous FAWE ordinals, {@code null} for an empty section
-     * @param changes receives {@code oldOrdinal << 16 | newOrdinal}, parallel to {@code positions}
+     * @param changes receives {@code (long) oldOrdinal << 32 | newOrdinal}, parallel to {@code positions}
      */
     static void collect(
-            @Nullable char[] oldArr,
-            char[] newArr,
+            @Nullable int[] oldArr,
+            int[] newArr,
             int chunkX,
             int chunkZ,
             int sectionY,
             LongArrayList positions,
-            IntArrayList changes
+            LongArrayList changes
     ) {
         byte[] flags = flags();
         int bx = chunkX << 4;
         int by = sectionY << 4;
         int bz = chunkZ << 4;
         for (int i = 0; i < 4096; i++) {
-            char oldOrdinal = oldArr == null ? 0 : oldArr[i];
-            char newOrdinal = newArr[i];
+            int oldOrdinal = oldArr == null ? 0 : oldArr[i];
+            int newOrdinal = newArr[i];
             // Unchanged blocks with a block entity too: NeoForgeGetBlocks removed the block entities of all edited
             // positions before writing, so e.g. a chest set over a chest needs its block entity back
             if (oldOrdinal != newOrdinal
                     ? (flags[oldOrdinal] | flags[newOrdinal]) != 0
                     : (flags[newOrdinal] & HAS_BLOCK_ENTITY) != 0) {
                 positions.add(BlockPos.asLong(bx + (i & 15), by + (i >> 8), bz + ((i >> 4) & 15)));
-                changes.add(oldOrdinal << 16 | newOrdinal);
+                changes.add((long) oldOrdinal << 32 | newOrdinal);
             }
         }
     }
@@ -138,17 +137,18 @@ public final class NeoForgeBlockCallbacks {
     /**
      * Main thread, before block entities of the edit are loaded: {@code onRemove} of replaced mod blocks.
      */
-    static void beforeTiles(ServerLevel level, LevelChunk chunk, LongArrayList positions, IntArrayList changes) {
+    static void beforeTiles(ServerLevel level, LevelChunk chunk, LongArrayList positions, LongArrayList changes) {
         byte[] flags = flags();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int i = 0; i < positions.size(); i++) {
-            int change = changes.getInt(i);
-            int oldOrdinal = change >>> 16;
-            if ((flags[oldOrdinal] & MOD_CALLBACKS) == 0 || oldOrdinal == (change & 0xFFFF)) {
+            long change = changes.getLong(i);
+            int oldOrdinal = (int) (change >>> 32);
+            int newOrdinal = (int) change;
+            if ((flags[oldOrdinal] & MOD_CALLBACKS) == 0 || oldOrdinal == newOrdinal) {
                 continue; // unchanged blocks get no callbacks, as with vanilla setBlock
             }
             pos.set(positions.getLong(i));
-            BlockState newState = NeoForgeBlockStateIds.stateOrAir(change & 0xFFFF);
+            BlockState newState = NeoForgeBlockStateIds.stateOrAir(newOrdinal);
             if (chunk.getBlockState(pos) != newState) {
                 continue; // changed again in the meantime
             }
@@ -164,12 +164,12 @@ public final class NeoForgeBlockCallbacks {
      * Main thread, after block entities of the edit are loaded: create missing block entities, then {@code onPlace},
      * capability invalidation and neighbour updates for mod blocks.
      */
-    static void afterTiles(ServerLevel level, LevelChunk chunk, LongArrayList positions, IntArrayList changes) {
+    static void afterTiles(ServerLevel level, LevelChunk chunk, LongArrayList positions, LongArrayList changes) {
         byte[] flags = flags();
         for (int i = 0; i < positions.size(); i++) {
-            int change = changes.getInt(i);
-            int oldOrdinal = change >>> 16;
-            int newOrdinal = change & 0xFFFF;
+            long change = changes.getLong(i);
+            int oldOrdinal = (int) (change >>> 32);
+            int newOrdinal = (int) change;
             BlockPos pos = BlockPos.of(positions.getLong(i));
             BlockState newState = NeoForgeBlockStateIds.stateOrAir(newOrdinal);
             if (chunk.getBlockState(pos) != newState) {

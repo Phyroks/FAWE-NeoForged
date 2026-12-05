@@ -75,7 +75,8 @@ public enum FaweCache implements Trimable {
 
     public final int BLOCKS_PER_LAYER = 4096;
 
-    public final char[] EMPTY_CHAR_4096 = new char[4096];
+    //FAWE NeoForge: block state ordinals are int (more than 65536 states with mods), see BlockTypesCache
+    public final int[] EMPTY_INT_4096 = new int[4096];
 
     private final IdentityHashMap<Class<? extends IChunkSet>, Pool<? extends IChunkSet>> REGISTERED_POOLS = new IdentityHashMap<>();
 
@@ -92,12 +93,12 @@ public enum FaweCache implements Trimable {
         BLOCK_STATES.clean();
         SECTION_BLOCKS.clean();
         PALETTE_CACHE.clean();
-        PALETTE_TO_BLOCK_CHAR.clean();
+        PALETTE_TO_BLOCK_ORDINAL.clean();
         INDEX_STORE.clean();
 
         MUTABLE_VECTOR3.clean();
         MUTABLE_BLOCKVECTOR3.clean();
-        SECTION_BITS_TO_CHAR.clean();
+        SECTION_BITS_TO_INT.clean();
         for (Entry<Class<? extends IChunkSet>, Pool<? extends IChunkSet>> entry : REGISTERED_POOLS.entrySet()) {
             Pool<? extends IChunkSet> pool = entry.getValue();
             pool.clear();
@@ -255,13 +256,16 @@ public enum FaweCache implements Trimable {
         return result;
     });
 
-    public final CleanableThreadLocal<char[]> SECTION_BITS_TO_CHAR = new CleanableThreadLocal<>(() -> new char[4096]);
+    public final CleanableThreadLocal<int[]> SECTION_BITS_TO_INT = new CleanableThreadLocal<>(() -> new int[4096]);
 
     public final CleanableThreadLocal<int[]> PALETTE_TO_BLOCK = new CleanableThreadLocal<>(() -> new int[Character.MAX_VALUE + 1]);
 
-    public final CleanableThreadLocal<char[]> PALETTE_TO_BLOCK_CHAR = new CleanableThreadLocal<>(
-            () -> new char[Character.MAX_VALUE + 1], a -> {
-        Arrays.fill(a, Character.MAX_VALUE);
+    /**
+     * Palette index -> block state ordinal, unused entries are {@link Integer#MAX_VALUE}.
+     */
+    public final CleanableThreadLocal<int[]> PALETTE_TO_BLOCK_ORDINAL = new CleanableThreadLocal<>(
+            () -> new int[Character.MAX_VALUE + 1], a -> {
+        Arrays.fill(a, Integer.MAX_VALUE);
     }
     );
 
@@ -295,22 +299,10 @@ public enum FaweCache implements Trimable {
     private final CleanableThreadLocal<Palette> PALETTE_CACHE = new CleanableThreadLocal<>(Palette::new);
 
     /**
-     * Convert raw char array to palette
-     * @return palette
-     */
-    public Palette toPalette(int layerOffset, char[] blocks) {
-        return toPalette(layerOffset, null, blocks);
-    }
-
-    /**
      * Convert raw int array to palette
      * @return palette
      */
-    public Palette toPalette(int layerOffset, int[] blocks) {
-        return toPalette(layerOffset, blocks, null);
-    }
-
-    private Palette toPalette(int layerOffset, int[] blocksInts, char[] blocksChars) {
+    public Palette toPalette(int layerOffset, int[] blocksInts) {
         int[] blockToPalette = BLOCK_TO_PALETTE.get();
         int[] paletteToBlock = PALETTE_TO_BLOCK.get();
         long[] blockStates = BLOCK_STATES.get();
@@ -320,18 +312,7 @@ public enum FaweCache implements Trimable {
             int num_palette = 0;
             int blockIndexStart = layerOffset << 12;
             int blockIndexEnd = blockIndexStart + 4096;
-            if (blocksChars != null) {
-                for (int i = blockIndexStart, j = 0; i < blockIndexEnd; i++, j++) {
-                    int ordinal = blocksChars[i];
-                    int palette = blockToPalette[ordinal];
-                    if (palette == Integer.MAX_VALUE) {
-                        blockToPalette[ordinal] = palette = num_palette;
-                        paletteToBlock[num_palette] = ordinal;
-                        num_palette++;
-                    }
-                    blocksCopy[j] = palette;
-                }
-            } else if (blocksInts != null) {
+            if (blocksInts != null) {
                 for (int i = blockIndexStart, j = 0; i < blockIndexEnd; i++, j++) {
                     int ordinal = blocksInts[i];
                     int palette = blockToPalette[ordinal];
@@ -390,11 +371,7 @@ public enum FaweCache implements Trimable {
      *
      * @return palette
      */
-    public Palette toPaletteUnstretched(int layerOffset, char[] blocks) {
-        return toPaletteUnstretched(layerOffset, null, blocks);
-    }
-
-    private Palette toPaletteUnstretched(int layerOffset, int[] blocksInts, char[] blocksChars) {
+    public Palette toPaletteUnstretched(int layerOffset, int[] blocksInts) {
         int[] blockToPalette = BLOCK_TO_PALETTE.get();
         int[] paletteToBlock = PALETTE_TO_BLOCK.get();
         long[] blockStates = BLOCK_STATES.get();
@@ -404,18 +381,7 @@ public enum FaweCache implements Trimable {
             int num_palette = 0;
             int blockIndexStart = layerOffset << 12;
             int blockIndexEnd = blockIndexStart + 4096;
-            if (blocksChars != null) {
-                for (int i = blockIndexStart, j = 0; i < blockIndexEnd; i++, j++) {
-                    int ordinal = blocksChars[i];
-                    int palette = blockToPalette[ordinal];
-                    if (palette == Integer.MAX_VALUE) {
-                        blockToPalette[ordinal] = palette = num_palette;
-                        paletteToBlock[num_palette] = ordinal;
-                        num_palette++;
-                    }
-                    blocksCopy[j] = palette;
-                }
-            } else if (blocksInts != null) {
+            if (blocksInts != null) {
                 for (int i = blockIndexStart, j = 0; i < blockIndexEnd; i++, j++) {
                     int ordinal = blocksInts[i];
                     int palette = blockToPalette[ordinal];

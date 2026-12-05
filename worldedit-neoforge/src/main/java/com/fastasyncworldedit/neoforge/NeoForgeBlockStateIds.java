@@ -69,12 +69,6 @@ public final class NeoForgeBlockStateIds {
                 toOrdinal[id] = state.getOrdinal();
                 toState[state.getOrdinal()] = minecraft;
             }
-            if (states.length > Character.MAX_VALUE + 1) {
-                // FAWE stores block states as char ordinals (chunk sections, clipboards, history): states beyond 65535
-                // would wrap around and be written as a different block. NeoForgeBlockRegistry#values prevents this.
-                throw new IllegalStateException("FAWE has " + states.length + " block states, more than "
-                        + (Character.MAX_VALUE + 1) + "; edits would write wrong blocks");
-            }
             long missingMinecraft = Arrays.stream(toOrdinal).filter(i -> i == MISSING).count();
             LOGGER.info("Mapped {} FAWE block states to Minecraft ({} without counterpart, {} Minecraft states unmapped)",
                     states.length - unmapped, unmapped, missingMinecraft);
@@ -112,13 +106,12 @@ public final class NeoForgeBlockStateIds {
     }
 
     /**
-     * FAWE ordinal of a Minecraft state, as used in FAWE's {@code char[]} chunk sections.
+     * FAWE ordinal of a Minecraft state, as used in FAWE's {@code int[]} chunk sections.
      *
-     * @throws IllegalStateException for blocks FAWE cannot represent (beyond its 65536 block states, see
-     *                               NeoForgeBlockRegistry#values), so they are never copied or overwritten as a
-     *                               different block
+     * @throws IllegalStateException for states FAWE does not know (e.g. registered after FAWE built its block state
+     *                               table), so they are never copied or overwritten as a different block
      */
-    public static char toOrdinalChar(@Nullable net.minecraft.world.level.block.state.BlockState state) {
+    public static int toOrdinal(@Nullable net.minecraft.world.level.block.state.BlockState state) {
         if (state == null) {
             return BlockTypesCache.ReservedIDs.AIR;
         }
@@ -128,12 +121,12 @@ public final class NeoForgeBlockStateIds {
         if (ordinal == MISSING) {
             throw unsupported(state);
         }
-        return (char) ordinal;
+        return ordinal;
     }
 
     static IllegalStateException unsupported(net.minecraft.world.level.block.state.BlockState state) {
-        return new IllegalStateException("Block " + BuiltInRegistries.BLOCK.getKey(state.getBlock()) + " is not supported "
-                + "by FAWE (more than 65536 block states in this game); refusing to edit a chunk that contains it");
+        return new IllegalStateException("Block " + BuiltInRegistries.BLOCK.getKey(state.getBlock()) + " is not known "
+                + "to FAWE; refusing to edit a chunk that contains it");
     }
 
     /**
@@ -164,7 +157,7 @@ public final class NeoForgeBlockStateIds {
      * Whether replacing {@code oldOrdinal} by {@code newOrdinal} can change light, i.e. the vanilla light engine has to
      * re-check that position.
      */
-    public static boolean lightChanged(char oldOrdinal, char newOrdinal) {
+    public static boolean lightChanged(int oldOrdinal, int newOrdinal) {
         if (oldOrdinal == newOrdinal) {
             return false;
         }

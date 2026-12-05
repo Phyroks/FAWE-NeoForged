@@ -319,8 +319,8 @@ public final class NeoForgePlatformAdapter implements FAWEPlatformAdapterImpl {
 
     public static LevelChunkSection newChunkSection(
             final int layer,
-            @Nullable final IntFunction<char[]> get,
-            char[] set,
+            @Nullable final IntFunction<int[]> get,
+            int[] set,
             Registry<Biome> biomeRegistry,
             @Nullable PalettedContainer<Holder<Biome>> biomes
     ) {
@@ -398,13 +398,13 @@ public final class NeoForgePlatformAdapter implements FAWEPlatformAdapterImpl {
             int[] blockToPalette,
             int[] paletteToBlock,
             int[] blocksCopy,
-            @Nullable IntFunction<char[]> get,
-            char[] set
+            @Nullable IntFunction<int[]> get,
+            int[] set
     ) {
         int numPaletteEntries = 0;
-        char[] getArr = null;
+        int[] getArr = null;
         for (int i = 0; i < 4096; i++) {
-            char ordinal = set[i];
+            int ordinal = set[i];
             if (ordinal == BlockTypesCache.ReservedIDs.__RESERVED__) {
                 if (get != null) {
                     if (getArr == null) {
@@ -412,7 +412,7 @@ public final class NeoForgePlatformAdapter implements FAWEPlatformAdapterImpl {
                     }
                     ordinal = getArr[i];
                 }
-                ordinal = (char) Math.max(ordinal, BlockTypesCache.ReservedIDs.AIR);
+                ordinal = Math.max(ordinal, BlockTypesCache.ReservedIDs.AIR);
                 set[i] = ordinal;
             }
             int palette = blockToPalette[ordinal];

@@ -30,7 +30,6 @@ import com.sk89q.worldedit.util.SideEffect;
 import com.sk89q.worldedit.util.formatting.text.TextComponent;
 import com.sk89q.worldedit.world.biome.BiomeType;
 import com.sk89q.worldedit.world.block.BlockTypesCache;
-import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -89,7 +88,7 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Function;
 
 /**
- * FAWE's chunk GET for NeoForge: reads Minecraft chunk sections into FAWE's {@code char[]} format and writes edits
+ * FAWE's chunk GET for NeoForge: reads Minecraft chunk sections into FAWE's {@code int[]} format and writes edits
  * back by replacing whole sections. Port of {@code AbstractBukkitGetBlocks} + {@code PaperweightGetBlocks} (non-Paper
  * paths), without Bukkit events (beacons) and with vanilla entity handling.
  */
@@ -536,7 +535,7 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
         // Phase 4b: positions that need onRemove/onPlace/block entity creation (NeoForgeBlockCallbacks)
         final boolean callbacks = NeoForgeBlockCallbacks.enabled();
         final LongArrayList callbackPositions = callbacks ? new LongArrayList() : null;
-        final IntArrayList callbackChanges = callbacks ? new IntArrayList() : null;
+        final LongArrayList callbackChanges = callbacks ? new LongArrayList() : null;
         synchronized (nmsChunk) {
             LevelChunkSection[] levelChunkSections = nmsChunk.getSections();
 
@@ -565,10 +564,10 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
                                         biomeRegistry
                                 );
                                 LevelChunkSection newSection = NeoForgePlatformAdapter.newChunkSection(
-                                        layerNo, null, new char[4096], biomeRegistry, biomeData);
+                                        layerNo, null, new int[4096], biomeRegistry, biomeData);
                                 if (NeoForgePlatformAdapter.setSectionAtomic(
                                         worldKey, chunkPos, levelChunkSections, null, newSection, getSectionIndex)) {
-                                    updateGet(nmsChunk, levelChunkSections, newSection, new char[4096], getSectionIndex);
+                                    updateGet(nmsChunk, levelChunkSections, newSection, new int[4096], getSectionIndex);
                                 } else {
                                     LOGGER.error("Skipping invalid null section. chunk: {}, {} layer: {}",
                                             chunkX, chunkZ, getSectionIndex);
@@ -589,8 +588,8 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
 
                 // setArr is modified by newChunkSection (reserved ids are resolved). This is in order to write changes
                 // to this chunk GET when #updateGet is called.
-                char[] tmp = set.load(layerNo);
-                char[] setArr = new char[tmp.length];
+                int[] tmp = set.load(layerNo);
+                int[] setArr = new int[tmp.length];
                 System.arraycopy(tmp, 0, setArr, 0, tmp.length);
 
                 // synchronise on internal section to avoid circular locking with a continuing edit if the chunk was
@@ -605,8 +604,8 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
                     }
 
                     if (createCopy) {
-                        char[] tmpLoad = load(layerNo);
-                        char[] copyArr = new char[4096];
+                        int[] tmpLoad = load(layerNo);
+                        int[] copyArr = new int[4096];
                         System.arraycopy(tmpLoad, 0, copyArr, 0, 4096);
                         copy.storeSection(getSectionIndex, copyArr);
                         if (biomes != null && existingSection != null) {
@@ -660,7 +659,7 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
                                 } else if (existingSection != getSections(false)[getSectionIndex]) {
                                     this.sections[getSectionIndex] = existingSection;
                                     this.reset();
-                                } else if (!Arrays.equals(update(getSectionIndex, new char[4096], true), load(layerNo))) {
+                                } else if (!Arrays.equals(update(getSectionIndex, new int[4096], true), load(layerNo))) {
                                     this.reset(layerNo);
                                 }
                             } finally {
@@ -671,7 +670,7 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
                                     biomes, setSectionIndex, existingSection.getBiomes());
 
                             // current contents (kept: updateGet replaces the reference, not the array)
-                            final char[] oldArr = relight || callbacks ? load(layerNo) : null;
+                            final int[] oldArr = relight || callbacks ? load(layerNo) : null;
                             newSection = NeoForgePlatformAdapter.newChunkSection(
                                     layerNo,
                                     this::load,
@@ -856,8 +855,8 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
     }
 
     private void recordLight(
-            @Nullable char[] oldArr,
-            char[] newArr,
+            @Nullable int[] oldArr,
+            int[] newArr,
             int layerNo,
             @Nullable LevelChunkSection oldSection,
             LevelChunkSection newSection,
@@ -928,7 +927,7 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
             LevelChunk nmsChunk,
             LevelChunkSection[] chunkSections,
             LevelChunkSection section,
-            char[] arr,
+            int[] arr,
             int layer
     ) {
         try {
@@ -967,16 +966,16 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
      * @return the given array to be filled with data, or a new array if null is given.
      */
     @Override
-    public char[] update(int layer, char[] data, boolean aggressive) {
+    public int[] update(int layer, int[] data, boolean aggressive) {
         LevelChunkSection section = getSections(aggressive)[layer];
         // Section is null, return empty array
         if (section == null) {
-            data = new char[4096];
-            Arrays.fill(data, (char) BlockTypesCache.ReservedIDs.AIR);
+            data = new int[4096];
+            Arrays.fill(data, BlockTypesCache.ReservedIDs.AIR);
             return data;
         }
-        if (data == null || data == FaweCache.INSTANCE.EMPTY_CHAR_4096 || data.length != 4096) {
-            data = new char[4096]; // new array, will be populated below
+        if (data == null || data == FaweCache.INSTANCE.EMPTY_INT_4096 || data.length != 4096) {
+            data = new int[4096]; // new array, will be populated below
         }
         Semaphore lock = NeoForgePlatformAdapter.applyLock(section);
         synchronized (lock) {
@@ -989,7 +988,7 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
                 final BitStorage bits = dataObject.storage();
 
                 if (bits instanceof ZeroBitStorage) {
-                    Arrays.fill(data, NeoForgeBlockStateIds.toOrdinalChar(blocks.get(0, 0, 0)));
+                    Arrays.fill(data, NeoForgeBlockStateIds.toOrdinal(blocks.get(0, 0, 0)));
                     return data;
                 }
 
@@ -1010,26 +1009,26 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
                             throw NeoForgeBlockStateIds.unsupported(
                                     net.minecraft.world.level.block.Block.BLOCK_STATE_REGISTRY.byId(data[i]));
                         }
-                        data[i] = (char) ordinal;
+                        data[i] = ordinal;
                     }
                     return data;
                 }
                 int numPalette = palette.getSize();
 
-                char[] paletteToOrdinal = FaweCache.INSTANCE.PALETTE_TO_BLOCK_CHAR.get();
+                int[] paletteToOrdinal = FaweCache.INSTANCE.PALETTE_TO_BLOCK_ORDINAL.get();
                 try {
                     if (numPalette == 1) {
-                        Arrays.fill(data, NeoForgeBlockStateIds.toOrdinalChar(palette.valueFor(0)));
+                        Arrays.fill(data, NeoForgeBlockStateIds.toOrdinal(palette.valueFor(0)));
                     } else {
                         for (int i = 0; i < numPalette; i++) {
-                            paletteToOrdinal[i] = NeoForgeBlockStateIds.toOrdinalChar(palette.valueFor(i));
+                            paletteToOrdinal[i] = NeoForgeBlockStateIds.toOrdinal(palette.valueFor(i));
                         }
                         for (int i = 0; i < 4096; i++) {
                             data[i] = paletteToOrdinal[data[i]];
                         }
                     }
                 } finally {
-                    Arrays.fill(paletteToOrdinal, 0, numPalette, Character.MAX_VALUE);
+                    Arrays.fill(paletteToOrdinal, 0, numPalette, Integer.MAX_VALUE);
                 }
                 return data;
             } catch (InterruptedException e) {

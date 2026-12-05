@@ -216,10 +216,6 @@ public class BaseBlock implements BlockStateHolder<BaseBlock>, TileEntityBlock {
         return blockState.getOrdinal();
     }
 
-    @Override
-    public final char getOrdinalChar() {
-        return blockState.getOrdinalChar();
-    }
     //FAWE end
 
     /**

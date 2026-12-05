@@ -32,12 +32,12 @@ public final class NeoForgeLighting {
      *
      * @param oldArr previous FAWE ordinals of the section, {@code null} for an empty (all air) section
      */
-    static void collectChanges(@Nullable char[] oldArr, char[] newArr, int chunkX, int chunkZ, int sectionY, LongArrayList out) {
+    static void collectChanges(@Nullable int[] oldArr, int[] newArr, int chunkX, int chunkZ, int sectionY, LongArrayList out) {
         int bx = chunkX << 4;
         int by = sectionY << 4;
         int bz = chunkZ << 4;
         for (int i = 0; i < 4096; i++) {
-            char oldOrdinal = oldArr == null ? (char) BlockTypesCache.ReservedIDs.AIR : oldArr[i];
+            int oldOrdinal = oldArr == null ? BlockTypesCache.ReservedIDs.AIR : oldArr[i];
             if (NeoForgeBlockStateIds.lightChanged(oldOrdinal, newArr[i])) {
                 out.add(BlockPos.asLong(bx + (i & 15), by + (i >> 8), bz + ((i >> 4) & 15)));
             }

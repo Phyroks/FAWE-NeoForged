@@ -822,12 +822,12 @@ public class TextureUtil implements TextureHolder {
         return biomes[biome];
     }
 
-    protected boolean getIsBlockCloserThanBiome(char[] blockAndBiomeIdOutput, int color, int biomePriority) {
+    protected boolean getIsBlockCloserThanBiome(int[] blockAndBiomeIdOutput, int color, int biomePriority) {
         BlockType block = getNearestBlock(color);
         TextureUtil.BiomeColor biome = getNearestBiome(color);
         int blockColor = getColor(block);
-        blockAndBiomeIdOutput[0] = block.getDefaultState().getOrdinalChar();
-        blockAndBiomeIdOutput[1] = (char) biome.id;
+        blockAndBiomeIdOutput[0] = block.getDefaultState().getOrdinal();
+        blockAndBiomeIdOutput[1] = biome.id;
         return colorDistance(biome.grassCombined, color) - biomePriority > colorDistance(blockColor, color);
     }
 

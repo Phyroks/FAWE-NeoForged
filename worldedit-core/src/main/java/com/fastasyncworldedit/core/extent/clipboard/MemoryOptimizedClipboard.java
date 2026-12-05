@@ -27,7 +27,8 @@ import java.util.Map;
 
 public class MemoryOptimizedClipboard extends LinearClipboard {
 
-    private static final int BLOCK_SIZE = 1048576 * 2;
+    //FAWE NeoForge: 4 bytes per block, block state ordinals are int (more than 65536 states with mods)
+    private static final int BLOCK_SIZE = 1048576 * 4;
     private static final int BLOCK_MASK = 1048575;
     private static final int BLOCK_SHIFT = 20;
 
@@ -122,7 +123,7 @@ public class MemoryOptimizedClipboard extends LinearClipboard {
 
     private int getOrdinal(int index) {
         int i = index >> BLOCK_SHIFT;
-        int li = (index & BLOCK_MASK) << 1;
+        int li = (index & BLOCK_MASK) << 2;
         if (i != lastOrdinalsI) {
             saveOrdinals();
             byte[] compressed = states[lastOrdinalsI = i];
@@ -136,7 +137,8 @@ public class MemoryOptimizedClipboard extends LinearClipboard {
         if (lastOrdinals == null) {
             return 0;
         }
-        return (((lastOrdinals[li] & 0xFF) << 8) + (lastOrdinals[li + 1] & 0xFF));
+        return (lastOrdinals[li] & 0xFF) << 24 | (lastOrdinals[li + 1] & 0xFF) << 16
+                | (lastOrdinals[li + 2] & 0xFF) << 8 | (lastOrdinals[li + 3] & 0xFF);
     }
 
     private void saveOrdinals() {
@@ -177,9 +179,11 @@ public class MemoryOptimizedClipboard extends LinearClipboard {
             }
             lastOrdinals = new byte[BLOCK_SIZE];
         }
-        int li = (index & BLOCK_MASK) << 1;
-        lastOrdinals[li] = (byte) ((v >>> 8) & 0xFF);
-        lastOrdinals[li + 1] = (byte) (v & 0xFF);
+        int li = (index & BLOCK_MASK) << 2;
+        lastOrdinals[li] = (byte) (v >>> 24);
+        lastOrdinals[li + 1] = (byte) (v >>> 16);
+        lastOrdinals[li + 2] = (byte) (v >>> 8);
+        lastOrdinals[li + 3] = (byte) v;
         saveOrdinals = true;
     }
 
