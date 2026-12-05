@@ -45,7 +45,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.storage.ServerLevelData;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.enginehub.piston.Command;
 import org.enginehub.piston.CommandManager;
@@ -169,7 +168,7 @@ class NeoForgePlatform extends AbstractPlatform implements MultiUserPlatform {
             return world;
         } else {
             for (ServerLevel ws : ServerLifecycleHooks.getCurrentServer().getAllLevels()) {
-                if (((ServerLevelData) ws.getLevelData()).getLevelName().equals(world.getName())) {
+                if (NeoForgeWorld.worldName(ws).equals(world.getName())) {
                     return new NeoForgeWorld(ws);
                 }
             }

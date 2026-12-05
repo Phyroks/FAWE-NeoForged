@@ -175,23 +175,35 @@ public class NeoForgeWorld extends AbstractWorld {
         }
     }
 
+    //FAWE start - unique name per dimension
+    /**
+     * On NeoForge every dimension shares the save's level name, but FAWE keys disk history (and world lookups) by
+     * {@link #getName()}. The overworld keeps the level name, other dimensions get the dimension id appended in a
+     * file-name safe form, like Bukkit's {@code world_nether}: {@code world_minecraft_the_nether}.
+     */
+    static String worldName(ServerLevel level) {
+        String levelName = ((ServerLevelData) level.getLevelData()).getLevelName();
+        if (level.dimension() == Level.OVERWORLD) {
+            return levelName;
+        }
+        ResourceLocation dimension = level.dimension().location();
+        return levelName + "_" + dimension.getNamespace() + "_" + dimension.getPath().replace('/', '_');
+    }
+
     @Override
     public String getName() {
-        return ((ServerLevelData) getWorld().getLevelData()).getLevelName();
+        return worldName(getWorld());
     }
 
     @Override
     public String id() {
-        return getName() + "_" + getDimensionRegistryKey(getWorld());
+        return ((ServerLevelData) getWorld().getLevelData()).getLevelName() + "_" + getDimensionRegistryKey(getWorld());
     }
 
-    //FAWE start
-    // TODO(phase 2): getName() is the same for every dimension on NeoForge ("world"), but FAWE keys
-    //  disk history by world name (DiskStorageHistory) -> overworld/nether history would share a folder.
     @Override
     public String getNameUnsafe() {
         ServerLevel world = worldRef.get();
-        return world == null ? "<unloaded>" : ((ServerLevelData) world.getLevelData()).getLevelName();
+        return world == null ? "<unloaded>" : worldName(world);
     }
 
     @Override
