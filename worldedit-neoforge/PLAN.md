@@ -109,6 +109,14 @@ Tests in Phase 5 auffindbar.
 
   WorldEdit blockiert dabei den Server-Thread komplett (in `tick query` unsichtbar, Konsolenbefehle zählen nicht
   zur Tick-Zeit). FAWE: Server tickt weiter, P99 ≤ 26 ms. Ein Durchlauf je Seite, keine Wiederholungen.
+- **Phase 5 – Threading-Test** (`/faweprobe stress <threads> <rounds>`, Dev-Mod): N Threads bearbeiten über die API
+  überlappende Bereiche in denselben 16 Chunks, der Server-Thread setzt gleichzeitig pro Tick 64 Maschinen/Glas/Luft;
+  danach füllt ein Edit alles mit Maschinen, geprüft werden Block und Block-Entity jeder Position.
+  - Gefunden: Deadlock Chunk-Paket ↔ Section-Schreiben (Watchdog-Absturz nach 60 s), Lock-Reihenfolge korrigiert.
+  - Gefunden: Blöcke, die über sich selbst gesetzt werden (Maschine über Maschine, Truhe über Truhe), verloren ihre
+    Block-Entity. Behoben.
+  - Danach: 8×25, 16×25 und 4×200 Edits (bis 9,8 Mio. geänderte Blöcke), 0 Fehler, 0 falsche Blöcke, 0 fehlende
+    Block-Entities, keine Threading-Fehler im Log.
 - **Phase 5 – Blöcke mit vielen Properties** (`immersiveengineering:blueprint_shelf`, 9 Booleans + facing) ließen
   den Start abstürzen: Core nutzt jetzt bei Überlauf eine kompakte Property-Kodierung, andere IDs unverändert.
 - **LZ4:** Minecraft 1.21.1 liefert `org.lz4:lz4-java:1.8.0` (bekannte Sicherheitslücke, im neueren
