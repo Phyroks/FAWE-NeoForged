@@ -3,22 +3,31 @@ loaderVersion = "[4,)"
 license = "GPL-3.0"
 issueTrackerURL = "https://github.com/IntellectualSites/FastAsyncWorldEdit/issues"
 
+# Mod id "worldedit" on purpose: FAWE is a drop-in replacement for WorldEdit, so mods
+# checking ModList.isLoaded("worldedit") keep working (same as FAWE on Paper).
 [[mods]]
-modId = "fastasyncworldedit"
+modId = "worldedit"
 version = "${version}"
 displayName = "FastAsyncWorldEdit"
 description = "Blazingly fast world manipulation for builders, large networks and developers."
+authors = "IntellectualSites, EngineHub"
 # Server-only mod: clients without FAWE may join.
 displayTest = "IGNORE_ALL_VERSION"
 
-[[dependencies.fastasyncworldedit]]
+[[mixins]]
+config = "worldedit-neoforge.mixins.json"
+
+[[accessTransformers]]
+file = "META-INF/accesstransformer.cfg"
+
+[[dependencies.worldedit]]
 modId = "neoforge"
 type = "required"
 versionRange = "[${neoForgeVersion},)"
 ordering = "NONE"
 side = "SERVER"
 
-[[dependencies.fastasyncworldedit]]
+[[dependencies.worldedit]]
 modId = "minecraft"
 type = "required"
 versionRange = "[${minecraftVersion}]"

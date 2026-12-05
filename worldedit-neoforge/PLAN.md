@@ -54,6 +54,19 @@ Zusätzlich:
 Grenze: Mods mit Mixins direkt in `LevelChunk#setBlockState` werden so nicht erreicht → nur durch
 Tests in Phase 5 auffindbar.
 
+## Bekannte offene Punkte (aus der Umsetzung)
+
+- **Eigene Property-Typen von Mods:** `NeoForgeTransmogrifier` fällt für Typen außer Boolean/Integer/
+  Direction/Enum auf `IPropertyAdapter` zurück. FAWE castet aber fest auf `AbstractProperty`
+  (`BlockState`, `BlockTypesCache`) → Absturz, sobald eine Mod so einen Typ nutzt. Lösung: auf eine
+  `EnumProperty` über `nativeProperty.getName(value)` abbilden, Werte in beide Richtungen umwandeln.
+- **Weltnamen:** `NeoForgeWorld#getName()` ist für alle Dimensionen gleich, FAWE legt die Disk-History
+  nach Weltnamen ab → Overworld/Nether teilen sich den Ordner.
+- **`setPermission`:** NeoForges PermissionAPI ist nur lesend → `/wea` (Region-Bypass) wirkungslos.
+  Optional über LuckPerms-API lösen.
+- **LZ4:** Minecraft 1.21.1 liefert `org.lz4:lz4-java:1.8.0` (bekannte Sicherheitslücke, im neueren
+  Fork behoben). Beide haben dieselben Klassen, zur Laufzeit gilt Minecrafts Version.
+
 ## Risiken
 
 1. Andere Mods sehen FAWE-Änderungen nicht (→ Phase 4b).
