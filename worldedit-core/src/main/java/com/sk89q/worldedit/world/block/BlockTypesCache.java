@@ -64,22 +64,44 @@ public class BlockTypesCache {
                 for (String key : properties.keySet()) {
                     maxOrdinal = Math.max(PropertyKey.getOrCreate(key).getId(), maxOrdinal);
                 }
-                this.propertiesMapArr = new AbstractProperty[maxOrdinal + 1];
-                int prop_arr_i = 0;
-                this.propertiesArr = new AbstractProperty[properties.size()];
+                AbstractProperty<?>[] mapArr;
+                AbstractProperty<?>[] arr;
                 // Preserve properties order with LinkedHashMap
-                HashMap<String, AbstractProperty<?>> propMap = new LinkedHashMap<>();
+                HashMap<String, AbstractProperty<?>> propMap;
+                int bitOffset;
+                // State ids are ints: BIT_OFFSET bits for the block type, the rest for the properties (sign bit unused).
+                // The default encoding wastes a bit for some property sizes; blocks that would overflow (e.g. modded
+                // blocks with many boolean properties) use compact encoding instead. Existing ids stay unchanged.
+                boolean compact = false;
+                while (true) {
+                    mapArr = new AbstractProperty[maxOrdinal + 1];
+                    arr = new AbstractProperty[properties.size()];
+                    propMap = new LinkedHashMap<>();
+                    maxInternalStateId = 0;
+                    bitOffset = 0;
+                    int prop_arr_i = 0;
+                    for (Map.Entry<String, ? extends Property<?>> entry : properties.entrySet()) {
+                        PropertyKey key = PropertyKey.getOrCreate(entry.getKey());
+                        AbstractProperty<?> property = ((AbstractProperty) entry.getValue()).withOffset(bitOffset, compact);
+                        mapArr[key.getId()] = property;
+                        arr[prop_arr_i++] = property;
+                        propMap.put(entry.getKey(), property);
 
-                int bitOffset = 0;
-                for (Map.Entry<String, ? extends Property<?>> entry : properties.entrySet()) {
-                    PropertyKey key = PropertyKey.getOrCreate(entry.getKey());
-                    AbstractProperty<?> property = ((AbstractProperty) entry.getValue()).withOffset(bitOffset);
-                    this.propertiesMapArr[key.getId()] = property;
-                    this.propertiesArr[prop_arr_i++] = property;
-                    propMap.put(entry.getKey(), property);
-
-                    maxInternalStateId += (property.getValues().size() << bitOffset);
-                    bitOffset += property.getNumBits();
+                        maxInternalStateId += (property.getValues().size() << bitOffset);
+                        bitOffset += property.getNumBits();
+                    }
+                    if (bitOffset + BIT_OFFSET <= 31 || compact) {
+                        break;
+                    }
+                    compact = true;
+                }
+                this.propertiesMapArr = mapArr;
+                this.propertiesArr = arr;
+                if (bitOffset + BIT_OFFSET > 31) {
+                    throw new IllegalStateException(String.format(
+                            "Block %s has too many property combinations for FAWE: its properties need %d bits, but only %d"
+                                    + " are left next to %d bits for the block type. Properties: %s",
+                            id, bitOffset, 31 - BIT_OFFSET, BIT_OFFSET, properties.keySet()));
                 }
                 this.propertiesList = Arrays.asList(this.propertiesArr);
                 this.propertiesMap = Collections.unmodifiableMap(propMap);

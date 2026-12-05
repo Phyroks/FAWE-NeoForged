@@ -132,13 +132,13 @@ public class CharSetBlocks extends CharBlocks implements IChunkSet {
     @Override
     public <T extends BlockStateHolder<T>> boolean setBlock(int x, int y, int z, T holder) {
         updateSectionIndexRange(y >> 4);
-        set(x, y, z, holder.getOrdinalChar());
+        set(x, y, z, holder.getOrdinal());
         holder.applyTileEntity(this, x, y, z);
         return true;
     }
 
     @Override
-    public void setBlocks(int layer, char[] data) {
+    public void setBlocks(int layer, int[] data) {
         updateSectionIndexRange(layer);
         layer -= minSectionPosition;
         this.blocks[layer] = data;
@@ -356,10 +356,10 @@ public class CharSetBlocks extends CharBlocks implements IChunkSet {
 
     @Override
     public ThreadUnsafeCharBlocks createCopy() {
-        char[][] blocksCopy = new char[sectionCount][];
+        int[][] blocksCopy = new int[sectionCount][];
         for (int i = 0; i < sectionCount; i++) {
             if (blocks[i] != null) {
-                blocksCopy[i] = new char[FaweCache.INSTANCE.BLOCKS_PER_LAYER];
+                blocksCopy[i] = new int[FaweCache.INSTANCE.BLOCKS_PER_LAYER];
                 System.arraycopy(blocks[i], 0, blocksCopy[i], 0, FaweCache.INSTANCE.BLOCKS_PER_LAYER);
             }
         }
@@ -424,13 +424,13 @@ public class CharSetBlocks extends CharBlocks implements IChunkSet {
     }
 
     @Override
-    public char[] load(final int layer) {
+    public int[] load(final int layer) {
         updateSectionIndexRange(layer);
         return super.load(layer);
     }
 
     @Override
-    protected char defaultOrdinal() {
+    protected int defaultOrdinal() {
         return BlockTypesCache.ReservedIDs.__RESERVED__;
     }
 
@@ -453,7 +453,7 @@ public class CharSetBlocks extends CharBlocks implements IChunkSet {
     }
 
     private void resizeSectionsArrays(int diff, boolean appendNew) {
-        char[][] tmpBlocks = new char[sectionCount][];
+        int[][] tmpBlocks = new int[sectionCount][];
         Object[] tmpSectionLocks = new Object[sectionCount];
         int destPos = appendNew ? 0 : diff;
         System.arraycopy(blocks, 0, tmpBlocks, destPos, blocks.length);

@@ -184,7 +184,7 @@ public class WrapperChunk<T extends IChunk> implements IChunk {
     }
 
     @Override
-    public void setBlocks(final int layer, final char[] data) {
+    public void setBlocks(final int layer, final int[] data) {
         getWrapped().setBlocks(layer, data);
     }
 
@@ -409,12 +409,12 @@ public class WrapperChunk<T extends IChunk> implements IChunk {
     }
 
     @Override
-    public char[] load(final int layer) {
+    public int[] load(final int layer) {
         return getWrapped().load(layer);
     }
 
     @Override
-    public @Nullable char[] loadIfPresent(final int layer) {
+    public @Nullable int[] loadIfPresent(final int layer) {
         return getWrapped().loadIfPresent(layer);
     }
 

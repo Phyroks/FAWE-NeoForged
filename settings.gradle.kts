@@ -7,6 +7,10 @@ pluginManagement {
             name = "EngineHub Repository"
             url = uri("https://maven.enginehub.org/repo/")
         }
+        maven {
+            name = "NeoForged"
+            url = uri("https://maven.neoforged.net/releases/")
+        }
     }
 }
 plugins {
@@ -55,15 +59,15 @@ includeBuild("build-logic")
 
 include("worldedit-libs")
 
-listOf("1_21", "1_21_4", "1_21_5", "1_21_6", "1_21_9", "1_21_11", "26.1", "26.2", "26.3").forEach {
-    include("worldedit-bukkit:adapters:adapter-$it")
-}
-
-listOf("bukkit", "core", "cli").forEach {
+// NeoForge branch: block states are stored as int instead of char (more than 65536 states with mods), the Bukkit
+// module and its adapters were not ported and are not built here.
+listOf("core", "cli").forEach {
     include("worldedit-libs:$it")
     include("worldedit-$it")
 }
 include("worldedit-libs:core:ap")
+
+include("worldedit-neoforge")
 
 
 // enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")

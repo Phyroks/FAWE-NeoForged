@@ -599,11 +599,15 @@ public final class EditSessionBuilder {
                     Region region = allowedRegions == null || allowedRegions.length == 0
                             ? null
                             : allowedRegions.length == 1 ? allowedRegions[0] : new RegionIntersection(allowedRegions);
-                    queue.addProcessor(WorldEdit
+                    IBatchProcessor placementProcessor = WorldEdit
                             .getInstance()
                             .getPlatformManager()
                             .queryCapability(Capability.WORLD_EDITING)
-                            .getPlatformPlacementProcessor(extent, null, region));
+                            .getPlatformPlacementProcessor(extent, null, region);
+                    // Platform#getPlatformPlacementProcessor may return null (its default)
+                    if (placementProcessor != null) {
+                        queue.addProcessor(placementProcessor);
+                    }
                 }
 
                 if (!Settings.settings().EXPERIMENTAL.KEEP_ENTITIES_IN_BLOCKS) {

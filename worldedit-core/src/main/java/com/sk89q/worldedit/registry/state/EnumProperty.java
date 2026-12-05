@@ -31,12 +31,12 @@ public class EnumProperty extends AbstractProperty<String> {
     //FAWE end
 
     public EnumProperty(final String name, final List<String> values) {
-        this(name, values, 0);
+        this(name, values, 0, false);
     }
 
     //FAWE start
-    private EnumProperty(final String name, final List<String> values, int bitOffset) {
-        super(name, values, bitOffset);
+    private EnumProperty(final String name, final List<String> values, int bitOffset, boolean compact) {
+        super(name, values, bitOffset, compact);
         for (int i = 0; i < values.size(); i++) {
             String value = values.get(i).intern();
             values.set(i, value);
@@ -46,7 +46,12 @@ public class EnumProperty extends AbstractProperty<String> {
 
     @Override
     public EnumProperty withOffset(int bitOffset) {
-        return new EnumProperty(getName(), getValues(), bitOffset);
+        return new EnumProperty(getName(), getValues(), bitOffset, false);
+    }
+
+    @Override
+    public EnumProperty withOffset(int bitOffset, boolean compact) {
+        return new EnumProperty(getName(), getValues(), bitOffset, compact);
     }
 
     @Override

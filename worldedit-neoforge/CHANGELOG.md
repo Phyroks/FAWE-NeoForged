@@ -1,0 +1,13 @@
+# 2.16.4-neoforge.1
+
+First release of FAWE NeoForged, an unofficial NeoForge port of FastAsyncWorldEdit. Not affiliated with or supported
+by IntellectualSites.
+
+- FastAsyncWorldEdit for NeoForge 1.21.1 servers (server-side only; players do not need it)
+- About 10 to 20 times faster than WorldEdit for large edits (e.g. `//set` of 4.2 million blocks in about 2 seconds)
+- Modded blocks: block states beyond 65,536 (large modpacks), block entities, `onPlace`/`onRemove`, capabilities and
+  neighbour updates for machines and cables, block property types defined by mods
+- `fawe-vanilla-path` in `worldedit.properties`: blocks or mods that always go through vanilla's `setBlock`
+- `//perf neighbors on`: vanilla behaviour for every block you change (slower, most compatible)
+- Permissions: operators can do everything; with LuckPerms installed, permissions come from LuckPerms
+- Cannot be installed together with WorldEdit (same mod id `worldedit`)

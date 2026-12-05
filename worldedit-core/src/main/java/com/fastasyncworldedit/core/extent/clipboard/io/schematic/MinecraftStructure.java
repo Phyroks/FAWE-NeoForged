@@ -26,8 +26,8 @@ import com.sk89q.worldedit.world.block.BlockType;
 import com.sk89q.worldedit.world.block.BlockTypes;
 import com.sk89q.worldedit.world.entity.EntityTypes;
 import com.sk89q.worldedit.world.storage.NBTConversions;
-import it.unimi.dsi.fastutil.chars.Char2IntArrayMap;
-import it.unimi.dsi.fastutil.chars.Char2IntMap;
+import it.unimi.dsi.fastutil.ints.Int2IntArrayMap;
+import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import org.apache.logging.log4j.Logger;
@@ -202,17 +202,17 @@ public class MinecraftStructure implements ClipboardReader, ClipboardWriter {
         )));
 
         // Block Palette
-        Char2IntMap ordinals = new Char2IntArrayMap();
+        Int2IntMap ordinals = new Int2IntArrayMap();
         LinListTag.Builder<@org.jetbrains.annotations.NotNull LinCompoundTag> palette = LinListTag.builder(LinTagType.compoundTag());
         Int2ObjectMap<BlockState> paletteIndexes = new Int2ObjectArrayMap<>();
         for (final BlockVector3 pos : clipboard) {
             final BlockState block = clipboard.getBlock(pos);
             // Structure Void Blocks are not part of the structure file and therefor not part of the palette
-            if (block.getBlockType() == BlockTypes.STRUCTURE_VOID || ordinals.containsKey(block.getOrdinalChar())) {
+            if (block.getBlockType() == BlockTypes.STRUCTURE_VOID || ordinals.containsKey(block.getOrdinal())) {
                 continue;
             }
-            ordinals.put(block.getOrdinalChar(), paletteIndexes.size());
-            paletteIndexes.put(block.getOrdinalChar(), block);
+            ordinals.put(block.getOrdinal(), paletteIndexes.size());
+            paletteIndexes.put(block.getOrdinal(), block);
             final LinCompoundTag.Builder entry = LinCompoundTag.builder()
                     .putString("Name", block.getBlockType().id());
             if (block.getInternalId() != block.getBlockType().getInternalId()) {
@@ -235,7 +235,7 @@ public class MinecraftStructure implements ClipboardReader, ClipboardWriter {
                 continue;
             }
             LinCompoundTag.Builder entry = LinCompoundTag.builder()
-                    .putInt("state", ordinals.get(block.getOrdinalChar()))
+                    .putInt("state", ordinals.get(block.getOrdinal()))
                     .put("pos", LinListTag.of(LinTagType.intTag(), List.of(
                             LinIntTag.of(pos.x() - min.x()),
                             LinIntTag.of(pos.y() - min.y()),

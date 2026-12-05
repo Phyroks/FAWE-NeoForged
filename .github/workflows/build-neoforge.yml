@@ -1,0 +1,30 @@
+name: Build NeoForge
+# Fork workflow for the NeoForge port: the upstream workflows only run in the IntellectualSites repository.
+on:
+  push:
+    branches: [ 'feature/neoforge-*' ]
+  pull_request:
+    branches: [ 'feature/neoforge-*' ]
+  workflow_dispatch:
+jobs:
+  build:
+    if: github.repository_owner != 'IntellectualSites'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v6
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          cache: gradle
+          java-version: 25
+      - name: Build
+        run: ./gradlew build -s
+      - name: Archive artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: FAWE-NeoForged-SNAPSHOT
+          path: worldedit-neoforge/build/libs/FAWE-NeoForged-*.jar

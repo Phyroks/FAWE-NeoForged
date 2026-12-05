@@ -39,9 +39,9 @@ public class CharFilterBlock extends ChunkFilterBlock {
     private int minLayer;
     protected CharGetBlocks get;
     protected IChunkSet set;
-    protected char[] getArr;
+    protected int[] getArr;
     @Nullable
-    protected char[] setArr;
+    protected int[] setArr;
     protected SetDelegate delegate;
     // local
     protected int layer;
@@ -75,7 +75,7 @@ public class CharFilterBlock extends ChunkFilterBlock {
         maxLayer = this.get.getMaxSectionPosition();
         this.layer = layer;
         if (!iget.hasSection(layer)) {
-            getArr = FaweCache.INSTANCE.EMPTY_CHAR_4096;
+            getArr = FaweCache.INSTANCE.EMPTY_INT_4096;
         } else {
             getArr = iget.load(layer);
         }
@@ -233,10 +233,6 @@ public class CharFilterBlock extends ChunkFilterBlock {
         return chunkZ;
     }
 
-    public final char getOrdinalChar() {
-        return getArr[index];
-    }
-
     @Override
     public final int getOrdinal() {
         return getArr[index];
@@ -244,7 +240,7 @@ public class CharFilterBlock extends ChunkFilterBlock {
 
     @Override
     public void setOrdinal(int ordinal) {
-        delegate.set(this, (char) ordinal);
+        delegate.set(this, ordinal);
     }
 
     @Override
@@ -255,7 +251,7 @@ public class CharFilterBlock extends ChunkFilterBlock {
 
     @Override
     public void setBlock(BlockState state) {
-        delegate.set(this, state.getOrdinalChar());
+        delegate.set(this, state.getOrdinal());
     }
 
     @Override
@@ -271,7 +267,7 @@ public class CharFilterBlock extends ChunkFilterBlock {
 
     @Override
     public void setFullBlock(BaseBlock block) {
-        delegate.set(this, block.getOrdinalChar());
+        delegate.set(this, block.getOrdinal());
         final LazyReference<LinCompoundTag> nbt = block.getNbtReference();
         if (nbt != null) { // TODO optimize check via ImmutableBaseBlock
             set.tile(x, yy + y, z, FaweCompoundTag.of(nbt));
@@ -385,14 +381,6 @@ public class CharFilterBlock extends ChunkFilterBlock {
         return BlockTypes.__RESERVED__.getDefaultState();
     }
 
-    /*
-    Extent
-     */
-    @Override
-    public char getOrdinalChar(Extent orDefault) {
-        return getOrdinalChar();
-    }
-
     //Set delegate
     protected final SetDelegate initSet() {
         setArr = set.load(layer);
@@ -434,7 +422,7 @@ public class CharFilterBlock extends ChunkFilterBlock {
     @ApiStatus.Internal
     protected interface SetDelegate {
 
-        void set(@Nonnull CharFilterBlock block, char value);
+        void set(@Nonnull CharFilterBlock block, int value);
 
     }
 

@@ -47,10 +47,20 @@ public abstract class AbstractProperty<T> implements Property<T> {
     }
 
     public AbstractProperty(final String name, final List<T> values, int bitOffset) {
+        this(name, values, bitOffset, false);
+    }
+
+    /**
+     * @param compact use the minimal number of bits ({@code ceil(log2(values))}). The default encoding uses one bit more
+     *                for some sizes (e.g. 2 bits for a boolean) and is kept for compatibility, because internal ids are
+     *                stored in disk history; {@link BlockTypesCache} only uses compact encoding for blocks whose
+     *                properties would not fit into an int otherwise (e.g. modded blocks with many properties).
+     */
+    protected AbstractProperty(final String name, final List<T> values, int bitOffset, boolean compact) {
         this.name = name;
         this.values = values;
         //FAWE end
-        this.numBits = MathMan.log2nlz(values.size());
+        this.numBits = compact ? MathMan.log2nlz(values.size() - 1) : MathMan.log2nlz(values.size());
         this.bitOffset = bitOffset + BlockTypesCache.BIT_OFFSET;
         this.bitMask = (((1 << numBits) - 1)) << this.bitOffset;
         this.bitMaskInverse = ~this.bitMask;
@@ -80,6 +90,12 @@ public abstract class AbstractProperty<T> implements Property<T> {
 
     //todo remove the following to allow for upstream compatibility.
     public abstract <C extends AbstractProperty<T>> C withOffset(int bitOffset);
+
+    /**
+     * Like {@link #withOffset(int)}, optionally with compact bit encoding (see
+     * {@link #AbstractProperty(String, List, int, boolean)}).
+     */
+    public abstract <C extends AbstractProperty<T>> C withOffset(int bitOffset, boolean compact);
 
     @Deprecated
     public int modify(int state, T value) {

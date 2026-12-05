@@ -28,11 +28,11 @@ public class BooleanProperty extends AbstractProperty<Boolean> {
     private final int defaultIndex;
 
     public BooleanProperty(final String name, final List<Boolean> values) {
-        this(name, values, 0);
+        this(name, values, 0, false);
     }
 
-    private BooleanProperty(final String name, final List<Boolean> values, int bitOffset) {
-        super(name, values, bitOffset);
+    private BooleanProperty(final String name, final List<Boolean> values, int bitOffset, boolean compact) {
+        super(name, values, bitOffset, compact);
         defaultIndex = values.get(0).booleanValue() == Boolean.TRUE ? 0 : 1;
     }
 
@@ -43,7 +43,12 @@ public class BooleanProperty extends AbstractProperty<Boolean> {
 
     @Override
     public BooleanProperty withOffset(int bitOffset) {
-        return new BooleanProperty(getName(), getValues(), bitOffset);
+        return new BooleanProperty(getName(), getValues(), bitOffset, false);
+    }
+
+    @Override
+    public BooleanProperty withOffset(int bitOffset, boolean compact) {
+        return new BooleanProperty(getName(), getValues(), bitOffset, compact);
     }
 
     @Override

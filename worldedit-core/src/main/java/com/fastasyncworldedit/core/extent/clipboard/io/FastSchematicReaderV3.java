@@ -193,8 +193,12 @@ public class FastSchematicReaderV3 implements ClipboardReader {
         }
 
         clipboard.setOrigin(this.offset.multiply(-1));
-        if (clipboard instanceof SimpleClipboard simpleClipboard && !this.offset.equals(BlockVector3.ZERO)) {
-            clipboard = new BlockArrayClipboard(simpleClipboard, this.offset.add(this.origin));
+        // Shift by the region's original position. Check the shift itself (like FastSchematicReaderV2), not only the
+        // offset: a clipboard copied with its origin at the minimum corner has offset 0 but a non-zero origin, and
+        // //paste -o would otherwise paste it at (0, 0, 0).
+        BlockVector3 shift = this.offset.add(this.origin);
+        if (clipboard instanceof SimpleClipboard simpleClipboard && !shift.equals(BlockVector3.ZERO)) {
+            clipboard = new BlockArrayClipboard(simpleClipboard, shift);
         }
         return clipboard;
     }
@@ -551,12 +555,12 @@ public class FastSchematicReaderV3 implements ClipboardReader {
         int i = 0;
         if (needsVarIntReading(length)) {
             for (var iter = new VarIntStreamIterator(stream, length); iter.hasNext(); i++) {
-                applier.apply(i, (char) iter.nextInt());
+                applier.apply(i, iter.nextInt());
             }
             return;
         }
         while (i < length) {
-            applier.apply(i++, (char) stream.readUnsignedByte());
+            applier.apply(i++, stream.readUnsignedByte());
         }
     }
 
@@ -577,7 +581,7 @@ public class FastSchematicReaderV3 implements ClipboardReader {
         }
         while (stream.readByte() != NBTConstants.TYPE_END) {
             String value = stream.readUTF();
-            char index = (char) stream.readInt();
+            int index = stream.readInt();
             initializer.initialize(index, value);
         }
         return true;
@@ -803,7 +807,7 @@ public class FastSchematicReaderV3 implements ClipboardReader {
          * @param index the index of the entry, as used in the Data byte array.
          * @param value the value for this entry (either biome type as resource location or the block state as a string).
          */
-        void initialize(char index, String value);
+        void initialize(int index, String value);
 
     }
 
@@ -817,7 +821,7 @@ public class FastSchematicReaderV3 implements ClipboardReader {
          * @param index   The index of this data entry (due to var-int behaviour not necessarily the index in the data byte array).
          * @param ordinal The ordinal of this entry as defined in the palette mapping.
          */
-        void apply(int index, char ordinal);
+        void apply(int index, int ordinal);
 
     }
 

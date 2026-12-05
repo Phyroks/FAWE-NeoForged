@@ -1,0 +1,73 @@
+name: Release NeoForge
+
+# Push a tag like v2.16.4-neoforge.1 to build, test and publish FAWE NeoForged to Modrinth and as a GitHub release.
+# The part before the first "-" must be FAWE's version (rootVersion in build.gradle.kts), the rest becomes the build's
+# version suffix instead of SNAPSHOT, so a snapshot never reaches Modrinth.
+# Needs the repository secret MODRINTH_TOKEN (Modrinth personal access token with the scope "Create versions").
+on:
+  push:
+    tags: ['v*-neoforge.*']
+
+permissions:
+  contents: write
+
+env:
+  MODRINTH_PROJECT_ID: SrintY8u
+
+jobs:
+  release:
+    if: github.repository_owner != 'IntellectualSites'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v6
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          cache: gradle
+          java-version: 25
+
+      # A tag that does not match FAWE's version would publish a jar under the wrong version number.
+      - name: Check version
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          suffix="${version#*-}"
+          built=$(./gradlew -q -Psnapshot="$suffix" :worldedit-neoforge:properties | sed -n 's/^version: //p')
+          if [ "$built" != "$version" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match the build version $built" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "suffix=$suffix" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: ./gradlew build -s -Psnapshot="${{ steps.version.outputs.suffix }}"
+
+      # Only the newest section: mc-publish would post the whole file, every earlier version included.
+      - name: Changelog
+        run: awk '/^# /{n++} n==1' worldedit-neoforge/CHANGELOG.md > "$RUNNER_TEMP/changelog.md"
+
+      # Server-side only; LuckPerms is optional (permissions for players without operator status). The mod id is
+      # "worldedit", so it cannot be installed together with WorldEdit.
+      - name: Publish
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ env.MODRINTH_PROJECT_ID }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          files: worldedit-neoforge/build/libs/FAWE-NeoForged-*.jar
+          name: FAWE NeoForged ${{ steps.version.outputs.version }} (NeoForge 1.21.1)
+          version: ${{ steps.version.outputs.version }}
+          version-type: release
+          changelog-file: ${{ runner.temp }}/changelog.md
+          loaders: neoforge
+          game-versions: 1.21.1
+          java: 21
+          dependencies: |
+            luckperms(optional){modrinth:Vebnzrzj}
+            worldedit(incompatible){modrinth:1u6JkXh5}

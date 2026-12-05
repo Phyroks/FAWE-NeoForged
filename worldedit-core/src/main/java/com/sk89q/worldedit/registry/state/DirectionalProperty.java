@@ -31,8 +31,8 @@ public class DirectionalProperty extends AbstractProperty<Direction> {
     //FAWE start
     private final int[] map;
 
-    private DirectionalProperty(final String name, final List<Direction> values, int bitOffset) {
-        super(name, values, bitOffset);
+    private DirectionalProperty(final String name, final List<Direction> values, int bitOffset, boolean compact) {
+        super(name, values, bitOffset, compact);
         this.map = new int[Direction.values().length];
         Arrays.fill(this.map, -1);
         for (int i = 0; i < values.size(); i++) {
@@ -42,7 +42,12 @@ public class DirectionalProperty extends AbstractProperty<Direction> {
 
     @Override
     public DirectionalProperty withOffset(int bitOffset) {
-        return new DirectionalProperty(getName(), getValues(), bitOffset);
+        return new DirectionalProperty(getName(), getValues(), bitOffset, false);
+    }
+
+    @Override
+    public DirectionalProperty withOffset(int bitOffset, boolean compact) {
+        return new DirectionalProperty(getName(), getValues(), bitOffset, compact);
     }
 
     @Override
@@ -61,7 +66,7 @@ public class DirectionalProperty extends AbstractProperty<Direction> {
     //FAWE end
 
     public DirectionalProperty(final String name, final List<Direction> values) {
-        this(name, values, 0);
+        this(name, values, 0, false);
     }
 
     @Nullable

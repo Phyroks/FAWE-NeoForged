@@ -13,7 +13,7 @@ import com.sk89q.worldedit.internal.util.LogManagerCompat;
 import com.sk89q.worldedit.world.block.BaseBlock;
 import com.sk89q.worldedit.world.block.BlockStateHolder;
 import com.sk89q.worldedit.world.block.BlockTypesCache;
-import jdk.incubator.vector.ShortVector;
+import jdk.incubator.vector.IntVector;
 import jdk.incubator.vector.VectorMask;
 import jdk.incubator.vector.VectorOperators;
 import jdk.incubator.vector.VectorSpecies;
@@ -64,8 +64,8 @@ public class SimdSupport {
             return null;
         }
         return switch (mask) {
-            case SingleBlockStateMask single -> vectorizedTargetMask(single.getBlockState().getOrdinalChar());
-            case InverseSingleBlockStateMask inverse -> vectorizedTargetMaskInverse(inverse.getBlockState().getOrdinalChar());
+            case SingleBlockStateMask single -> vectorizedTargetMask(single.getBlockState().getOrdinal());
+            case InverseSingleBlockStateMask inverse -> vectorizedTargetMaskInverse(inverse.getBlockState().getOrdinal());
             case ExistingBlockMask ignored -> vectorizedTargetMaskNonAir();
             case InverseMask inverse -> {
                 final VectorizedMask base = vectorizedTargetMask(inverse.inverse());
@@ -83,12 +83,12 @@ public class SimdSupport {
         return (set, get, species) -> get.get(species).compare(VectorOperators.UGT, BlockTypesCache.ReservedIDs.VOID_AIR);
     }
 
-    private static VectorizedMask vectorizedTargetMask(char ordinal) {
-        return (set, get, species) -> get.get(species).compare(VectorOperators.EQ, (short) ordinal);
+    private static VectorizedMask vectorizedTargetMask(int ordinal) {
+        return (set, get, species) -> get.get(species).compare(VectorOperators.EQ, ordinal);
     }
 
-    private static VectorizedMask vectorizedTargetMaskInverse(char ordinal) {
-        return (set, get, species) -> get.get(species).compare(VectorOperators.NE, (short) ordinal);
+    private static VectorizedMask vectorizedTargetMaskInverse(int ordinal) {
+        return (set, get, species) -> get.get(species).compare(VectorOperators.NE, ordinal);
     }
 
     public static @Nullable VectorizedFilter vectorizedPattern(Pattern pattern) {
@@ -98,35 +98,33 @@ public class SimdSupport {
         return switch (pattern) {
             case BaseBlock block -> {
                 if (block.getNbtReference() == null) {
-                    yield new VectorizedPattern<>(block, block.getOrdinalChar());
+                    yield new VectorizedPattern<>(block, block.getOrdinal());
                 }
                 yield null;
             }
             case BlockStateHolder<?> blockStateHolder -> new VectorizedPattern<>(
                     blockStateHolder,
-                    blockStateHolder.getOrdinalChar()
+                    blockStateHolder.getOrdinal()
             );
             default -> null;
         };
     }
 
     /**
-     * {@return a vector with all lanes set to the given unsigned value}
+     * {@return a vector with all lanes set to the given value}
      *
      * @param species the species to use
      * @param value   the value, e.g. a block state ordinal
      */
-    static ShortVector broadcast(VectorSpecies<Short> species, char value) {
-        // There is no broadcast(char): a char widens to long, and broadcast(long) rejects values above Short.MAX_VALUE.
-        // The short cast keeps the bit pattern, so reading the lanes back as chars yields the original value.
-        return ShortVector.broadcast(species, (short) value);
+    static IntVector broadcast(VectorSpecies<Integer> species, int value) {
+        return IntVector.broadcast(species, value);
     }
 
     private static final class VectorizedPattern<T extends Filter> extends DelegateFilter<T> implements VectorizedFilter {
 
-        private final char ordinal;
+        private final int ordinal;
 
-        public VectorizedPattern(final T parent, char ordinal) {
+        public VectorizedPattern(final T parent, int ordinal) {
             super(parent);
             this.ordinal = ordinal;
         }
@@ -137,8 +135,8 @@ public class SimdSupport {
         }
 
         @Override
-        public void applyVector(final VectorFacade get, final VectorFacade set, final VectorMask<Short> mask) {
-            ShortVector s = set.getOrZero(mask.vectorSpecies());
+        public void applyVector(final VectorFacade get, final VectorFacade set, final VectorMask<Integer> mask) {
+            IntVector s = set.getOrZero(mask.vectorSpecies());
             // only change the lanes the mask dictates us to change, keep the rest
             s = s.blend(broadcast(mask.vectorSpecies(), ordinal), mask);
             set.setOrIgnore(s);

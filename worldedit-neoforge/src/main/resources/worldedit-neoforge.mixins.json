@@ -1,0 +1,15 @@
+{
+    "required": true,
+    "package": "com.sk89q.worldedit.neoforge.mixin",
+    "compatibilityLevel": "JAVA_21",
+    "mixins": [
+        "AccessorServerPlayerGameMode",
+        "MixinLevelChunkSetBlockHook",
+        "MixinServerGamePacketListenerImpl"
+    ],
+    "server": [
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}

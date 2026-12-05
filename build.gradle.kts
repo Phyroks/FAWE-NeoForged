@@ -104,7 +104,8 @@ allprojects {
 val supportedVersions: List<String> = listOf("1.21", "1.21.1", "1.21.4", "1.21.5",
         "1.21.8", "1.21.10", "1.21.11", "26.1.2", "26.2", "26.3")
 
-tasks {
+// The Bukkit module is not part of the NeoForge branch (see settings.gradle.kts)
+if (findProject(":worldedit-bukkit") != null) tasks {
     supportedVersions.forEach {
         register<RunServer>("runServer-$it") {
             description = "Run a Paper server version $it."
