@@ -27,6 +27,13 @@ public class NeoForgeConfiguration extends PropertiesConfiguration {
 
     public boolean creativeEnable = false;
     public boolean cheatMode = false;
+    //FAWE start
+    /**
+     * Run onRemove/onPlace, block entity creation, capability invalidation and neighbour updates for blocks of other
+     * mods after FAWE's fast chunk writes (see NeoForgeBlockCallbacks).
+     */
+    public boolean modCallbacks = true;
+    //FAWE end
 
     public NeoForgeConfiguration(NeoForgeWorldEdit mod) {
         super(mod.getWorkingDir().resolve("worldedit.properties"));
@@ -36,6 +43,7 @@ public class NeoForgeConfiguration extends PropertiesConfiguration {
     protected void loadExtra() {
         creativeEnable = getBool("use-in-creative", false);
         cheatMode = getBool("cheat-mode", false);
+        modCallbacks = getBool("fawe-mod-callbacks", true);
     }
 
     @Override

@@ -25,8 +25,13 @@ repositories {
     mavenCentral()
 }
 
+// Dev-only test mod "fawe_devprobe" (blocks that count onPlace/onRemove/...), loaded by runServer to verify the
+// mod-callback pass (NeoForgeBlockCallbacks). Not part of the FAWE jar.
+val devprobe: SourceSet = sourceSets.create("devprobe")
+
 neoForge {
     version = neoForgeVersion
+    addModdingDependenciesTo(devprobe)
 
     runs {
         register("server") {
@@ -39,6 +44,9 @@ neoForge {
     mods {
         register("worldedit") {
             sourceSet(sourceSets.main.get())
+        }
+        register("fawe_devprobe") {
+            sourceSet(devprobe)
         }
     }
 }

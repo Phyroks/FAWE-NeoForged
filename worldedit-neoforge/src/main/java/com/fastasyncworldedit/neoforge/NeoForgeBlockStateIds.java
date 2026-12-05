@@ -118,6 +118,28 @@ public final class NeoForgeBlockStateIds {
         return ordinal == MISSING ? BlockTypesCache.ReservedIDs.AIR : (char) ordinal;
     }
 
+    /**
+     * Number of FAWE ordinals (size of tables indexed by ordinal).
+     */
+    static int ordinalCount() {
+        init();
+        return ordinalToState.length;
+    }
+
+    /**
+     * Minecraft state of a FAWE ordinal, {@code null} for reserved ids or states without counterpart.
+     */
+    @Nullable
+    static net.minecraft.world.level.block.state.BlockState stateOrNull(int ordinal) {
+        init();
+        return ordinal < ordinalToState.length ? ordinalToState[ordinal] : null;
+    }
+
+    static net.minecraft.world.level.block.state.BlockState stateOrAir(int ordinal) {
+        var state = stateOrNull(ordinal);
+        return state != null ? state : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+    }
+
     private static volatile int[] lightKeys;
 
     /**

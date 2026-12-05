@@ -75,7 +75,19 @@ Tests in Phase 5 auffindbar.
   - Block-Entities: `NeoForgeBlockMaterial` meldet `EntityBlock`s als Tile, und alle Zustände lösen ihr Material
     beim Start auf (sonst liest FAWE kein NBT). Truhe/Schild überleben `//stack`, Copy/Paste und `//undo`.
   - Entities mit `-e` und `//setbiome` funktionieren, Schematic speichern/laden ebenfalls.
-  - Offen: `//paste -o` nach `//schem load` setzte an (0,0,0) (Konsole?), Weltnamen pro Dimension.
+  - Weltnamen pro Dimension (`world_minecraft_the_nether`), getrennte History-Ordner.
+  - `//paste -o` nach `//schem load` lag bei (0,0,0), wenn der Ursprung die kleinste Ecke war: Core-Fix in
+    `FastSchematicReaderV3`.
+- **Phase 4b Stand:** `NeoForgeBlockCallbacks`, abschaltbar mit `fawe-mod-callbacks=false` (worldedit.properties).
+  - Mod-Blöcke (nicht `minecraft:`) mit eigenem `onPlace`/`onRemove` oder Block-Entity bekommen nach dem Edit auf dem
+    Main-Thread `onRemove` (vor dem Laden der Tiles), danach `onPlace`, `invalidateCapabilities` und
+    `updateNeighborsAt`. Fehlende Block-Entities werden für alle Blöcke sofort angelegt (Ticker + `onLoad`).
+  - Vanilla-Blöcke bekommen bewusst keine Callbacks (Sand würde fallen, Wasser fließen, TNT zünden).
+  - Test-Mod `fawe_devprobe` (Source-Set `devprobe`, nur Dev-Server): `/faweprobe` zeigt die Zähler.
+    100 Maschinen: placed/loaded 100, removed 100 nach `//set stone`, Capability-Listener ausgelöst,
+    nach `//undo` wieder da. 262.144 Maschinen: längster Tick ~15 ms. `//set stone` 4,2 Mio. weiter 2,3 s.
+  - Offen: Config-Liste „immer Vanilla-Pfad“, Schalter pro Spieler, Nachbar-Updates für Mod-Blöcke neben
+    geänderten Vanilla-Blöcken (z. B. Kabel neben neu gesetztem Stein).
 - **LZ4:** Minecraft 1.21.1 liefert `org.lz4:lz4-java:1.8.0` (bekannte Sicherheitslücke, im neueren
   Fork behoben). Beide haben dieselben Klassen, zur Laufzeit gilt Minecrafts Version.
 

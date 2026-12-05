@@ -457,7 +457,7 @@ public class NeoForgeWorldEdit {
      *
      * @return the Forge configuration
      */
-    NeoForgeConfiguration getConfig() {
+    public NeoForgeConfiguration getConfig() {
         return this.config;
     }
 

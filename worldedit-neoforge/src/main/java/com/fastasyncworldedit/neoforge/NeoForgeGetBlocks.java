@@ -30,6 +30,7 @@ import com.sk89q.worldedit.util.SideEffect;
 import com.sk89q.worldedit.util.formatting.text.TextComponent;
 import com.sk89q.worldedit.world.biome.BiomeType;
 import com.sk89q.worldedit.world.block.BlockTypesCache;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -532,6 +533,10 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
         final LongArrayList lightChecks = relight ? new LongArrayList() : null;
         final LongArrayList sectionStatus = relight ? new LongArrayList() : null;
         final boolean[] emptyFlags = relight ? new boolean[getSectionCount()] : null;
+        // Phase 4b: positions that need onRemove/onPlace/block entity creation (NeoForgeBlockCallbacks)
+        final boolean callbacks = NeoForgeBlockCallbacks.enabled();
+        final LongArrayList callbackPositions = callbacks ? new LongArrayList() : null;
+        final IntArrayList callbackChanges = callbacks ? new IntArrayList() : null;
         synchronized (nmsChunk) {
             LevelChunkSection[] levelChunkSections = nmsChunk.getSections();
 
@@ -620,6 +625,10 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
                             if (relight) {
                                 recordLight(null, setArr, layerNo, null, newSection, lightChecks, sectionStatus, emptyFlags);
                             }
+                            if (callbacks) {
+                                NeoForgeBlockCallbacks.collect(null, setArr, chunkX, chunkZ, layerNo,
+                                        callbackPositions, callbackChanges);
+                            }
                             continue;
                         } else {
                             existingSection = levelChunkSections[getSectionIndex];
@@ -659,7 +668,7 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
                                 biomes, setSectionIndex, existingSection.getBiomes());
 
                         // current contents (kept: updateGet replaces the reference, not the array)
-                        final char[] oldArr = relight ? load(layerNo) : null;
+                        final char[] oldArr = relight || callbacks ? load(layerNo) : null;
                         newSection = NeoForgePlatformAdapter.newChunkSection(
                                 layerNo,
                                 this::load,
@@ -677,6 +686,10 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
                                 recordLight(oldArr, setArr, layerNo, existingSection, newSection,
                                         lightChecks, sectionStatus, emptyFlags);
                             }
+                            if (callbacks) {
+                                NeoForgeBlockCallbacks.collect(oldArr, setArr, chunkX, chunkZ, layerNo,
+                                        callbackPositions, callbackChanges);
+                            }
                         }
                     }
                 }
@@ -693,15 +706,26 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
             this.setLightingToGet(set.getLight(), set.getMinSectionPosition(), set.getMaxSectionPosition());
             this.setSkyLightingToGet(set.getSkyLight(), set.getMinSectionPosition(), set.getMaxSectionPosition());
 
-            Runnable[] syncTasks = null;
+            // Main-thread tasks, run in this order: mod onRemove, tiles, entity spawns, entity removals, then block
+            // entity creation / mod onPlace / neighbour updates
+            final boolean runCallbacks = callbacks && !callbackPositions.isEmpty();
+            Runnable[] syncTasks = runCallbacks ? new Runnable[5] : null;
+            if (runCallbacks) {
+                syncTasks[0] = () -> NeoForgeBlockCallbacks.beforeTiles(nmsWorld, nmsChunk, callbackPositions,
+                        callbackChanges);
+                syncTasks[4] = () -> NeoForgeBlockCallbacks.afterTiles(nmsWorld, nmsChunk, callbackPositions,
+                        callbackChanges);
+            }
 
             int bx = chunkX << 4;
             int bz = chunkZ << 4;
 
             Set<UUID> entityRemoves = set.getEntityRemoves();
             if (entityRemoves != null && !entityRemoves.isEmpty()) {
-                syncTasks = new Runnable[3];
-                syncTasks[2] = () -> {
+                if (syncTasks == null) {
+                    syncTasks = new Runnable[5];
+                }
+                syncTasks[3] = () -> {
                     Set<UUID> entitiesRemoved = new HashSet<>();
                     for (Entity entity : NeoForgePlatformAdapter.getEntities(nmsChunk)) {
                         UUID uuid = entity.getUUID();
@@ -731,18 +755,18 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
             Collection<FaweCompoundTag> entities = set.entities();
             if (entities != null && !entities.isEmpty()) {
                 if (syncTasks == null) {
-                    syncTasks = new Runnable[2];
+                    syncTasks = new Runnable[5];
                 }
-                syncTasks[1] = () -> spawnEntities(set, entities, nmsWorld);
+                syncTasks[2] = () -> spawnEntities(set, entities, nmsWorld);
             }
 
             // set tiles
             Map<BlockVector3, FaweCompoundTag> tiles = set.tiles();
             if (tiles != null && !tiles.isEmpty()) {
                 if (syncTasks == null) {
-                    syncTasks = new Runnable[1];
+                    syncTasks = new Runnable[5];
                 }
-                syncTasks[0] = () -> {
+                syncTasks[1] = () -> {
                     for (final Map.Entry<BlockVector3, FaweCompoundTag> entry : tiles.entrySet()) {
                         final FaweCompoundTag nativeTag = entry.getValue();
                         final BlockVector3 blockHash = entry.getKey();

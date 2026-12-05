@@ -1,0 +1,135 @@
+package com.fastasyncworldedit.neoforge.devprobe;
+
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Dev-only test mod: a "machine" block with a block entity that counts the vanilla callbacks FAWE has to emulate.
+ * {@code /faweprobe} prints the counters, {@code /faweprobe reset} clears them,
+ * {@code /faweprobe listen <pos>} counts capability invalidations at a position.
+ */
+@Mod("fawe_devprobe")
+public final class DevProbe {
+
+    static final AtomicInteger PLACED = new AtomicInteger();
+    static final AtomicInteger REMOVED = new AtomicInteger();
+    static final AtomicInteger LOADED = new AtomicInteger();
+    static final AtomicInteger NEIGHBOR = new AtomicInteger();
+    static final AtomicInteger INVALIDATED = new AtomicInteger();
+
+    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks("fawe_devprobe");
+    private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, "fawe_devprobe");
+
+    static final DeferredHolder<Block, MachineBlock> MACHINE = BLOCKS.register("machine",
+            () -> new MachineBlock(BlockBehaviour.Properties.of().strength(1.0f)));
+    @SuppressWarnings("DataFlowIssue")
+    static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MachineBlockEntity>> MACHINE_BE =
+            BLOCK_ENTITIES.register("machine",
+                    () -> BlockEntityType.Builder.of(MachineBlockEntity::new, MACHINE.get()).build(null));
+
+    public DevProbe(IEventBus modBus) {
+        BLOCKS.register(modBus);
+        BLOCK_ENTITIES.register(modBus);
+        NeoForge.EVENT_BUS.addListener(DevProbe::registerCommands);
+    }
+
+    private static void registerCommands(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("faweprobe")
+                .executes(ctx -> {
+                    ctx.getSource().sendSuccess(() -> Component.literal(String.format(
+                            "placed=%d removed=%d loaded=%d neighbor=%d invalidated=%d",
+                            PLACED.get(), REMOVED.get(), LOADED.get(), NEIGHBOR.get(), INVALIDATED.get())), false);
+                    return 1;
+                })
+                .then(Commands.literal("reset").executes(ctx -> {
+                    PLACED.set(0);
+                    REMOVED.set(0);
+                    LOADED.set(0);
+                    NEIGHBOR.set(0);
+                    INVALIDATED.set(0);
+                    ctx.getSource().sendSuccess(() -> Component.literal("reset"), false);
+                    return 1;
+                }))
+                .then(Commands.literal("listen").then(Commands.argument("pos", BlockPosArgument.blockPos())
+                        .executes(ctx -> {
+                            BlockPos pos = BlockPosArgument.getBlockPos(ctx, "pos");
+                            ServerLevel level = ctx.getSource().getLevel();
+                            level.registerCapabilityListener(pos, () -> {
+                                INVALIDATED.incrementAndGet();
+                                return false; // one-shot
+                            });
+                            ctx.getSource().sendSuccess(() -> Component.literal("listening at " + pos), false);
+                            return 1;
+                        }))));
+    }
+
+    static final class MachineBlock extends Block implements EntityBlock {
+
+        MachineBlock(Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+            return new MachineBlockEntity(pos, state);
+        }
+
+        @Override
+        protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+            if (!oldState.is(this)) {
+                PLACED.incrementAndGet();
+            }
+        }
+
+        @Override
+        protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+            if (!newState.is(this)) {
+                REMOVED.incrementAndGet();
+            }
+            super.onRemove(state, level, pos, newState, movedByPiston);
+        }
+
+        @Override
+        protected void neighborChanged(
+                BlockState state, Level level, BlockPos pos, Block neighborBlock, BlockPos neighborPos, boolean movedByPiston
+        ) {
+            NEIGHBOR.incrementAndGet();
+        }
+
+    }
+
+    static final class MachineBlockEntity extends BlockEntity {
+
+        MachineBlockEntity(BlockPos pos, BlockState state) {
+            super(MACHINE_BE.get(), pos, state);
+        }
+
+        @Override
+        public void onLoad() {
+            super.onLoad();
+            LOADED.incrementAndGet();
+        }
+
+    }
+
+}
