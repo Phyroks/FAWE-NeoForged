@@ -1,3 +1,9 @@
+# 2.16.4-neoforge.3
+
+- Fixed commands that read existing blocks (`//stack`, `//copy`, `//replace`, `//undo` …) failing with
+  "Cannot enter synchronized block because "detector" is null" on servers with performance mods that remove
+  Minecraft's chunk locking (e.g. Lithium's `chunk.no_locking`).
+
 # 2.16.4-neoforge.2
 
 - Fixed an error on server start ("Failed to parse FaweVersion"): FAWE could not read its own version number, so
