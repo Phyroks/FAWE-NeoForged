@@ -1,3 +1,11 @@
+# 2.16.4-neoforge.4
+
+- `//flip` and `//rotate` now mirror and rotate blocks of other mods with the mod's own logic, e.g. Create: Copycats+
+  vertical steps, slopes, bytes and stairs. Blocks that ignore it are transformed as before.
+- With Create installed, block entities are transformed like in a turning contraption, so a copycat's material per
+  part moves with its part.
+- Flipping up or down still uses FAWE's own logic: Minecraft only mirrors horizontally.
+
 # 2.16.4-neoforge.3
 
 - Fixed commands that read existing blocks (`//stack`, `//copy`, `//replace`, `//undo` …) failing with
