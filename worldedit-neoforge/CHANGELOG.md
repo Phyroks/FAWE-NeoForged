@@ -1,3 +1,8 @@
+# 2.16.4-neoforge.5
+
+- Works on servers with Moonrise: edits failed there with "Error performing chunk call" because Moonrise replaces
+  Minecraft's light engine. FAWE now notices Moonrise and has its Starlight engine fix the light.
+
 # 2.16.4-neoforge.4
 
 - `//flip` and `//rotate` now mirror and rotate blocks of other mods with the mod's own logic, e.g. Create: Copycats+

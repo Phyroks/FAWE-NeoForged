@@ -1,16 +1,25 @@
 package com.fastasyncworldedit.neoforge;
 
 import com.fastasyncworldedit.core.extent.processor.lighting.Relighter;
+import com.fastasyncworldedit.core.math.IntPair;
 import com.sk89q.worldedit.world.block.BlockTypesCache;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ThreadedLevelLightEngine;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.lighting.LightEngine;
 
 import javax.annotation.Nullable;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.util.Collection;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
@@ -60,6 +69,10 @@ public final class NeoForgeLighting {
             LongArrayList positions
     ) {
         ThreadedLevelLightEngine engine = level.getChunkSource().getLightEngine();
+        if (STARLIGHT_RELIGHT != null) {
+            scheduleStarlight(level, engine, chunkX, chunkZ, sectionStatus, emptyFlags, positions);
+            return;
+        }
         for (int i = 0; i < sectionStatus.size(); i++) {
             engine.updateSectionStatus(SectionPos.of(sectionStatus.getLong(i)), emptyFlags[i]);
         }
@@ -82,6 +95,83 @@ public final class NeoForgeLighting {
                 if (skyEngine != null) {
                     skyEngine.checkBlock(pos);
                 }
+            }
+        });
+    }
+
+    /**
+     * Above this many changed positions in one chunk, Starlight relights the whole chunk instead of checking each.
+     */
+    private static final int STARLIGHT_RELIGHT_ABOVE = 512;
+
+    /**
+     * Moonrise's (Starlight's) {@code starlight$serverRelightChunks} on the light engine, or {@code null} without
+     * Moonrise. Moonrise replaces the vanilla light engine: its {@code addTask} only throws, and the vanilla block and
+     * sky engines are not in use. It adds the method to the game's class as it starts, so it is found by name.
+     */
+    @Nullable
+    private static final MethodHandle STARLIGHT_RELIGHT = findStarlightRelight();
+
+    @Nullable
+    private static MethodHandle findStarlightRelight() {
+        try {
+            return MethodHandles.publicLookup().findVirtual(
+                    ThreadedLevelLightEngine.class,
+                    "starlight$serverRelightChunks",
+                    MethodType.methodType(int.class, Collection.class, Consumer.class, IntConsumer.class)
+            );
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Whether Moonrise's Starlight does the lighting instead of the vanilla light engine.
+     */
+    public static boolean starlight() {
+        return STARLIGHT_RELIGHT != null;
+    }
+
+    /**
+     * The same as {@link #schedule} on a server that runs Moonrise. A few changed positions go to Starlight one by
+     * one, as the game's own block changes do; Starlight sends the light updates itself. Many are a relight of the
+     * whole chunk, after which the chunk is sent again, as Starlight's relight tells no client.
+     */
+    private static void scheduleStarlight(
+            ServerLevel level,
+            ThreadedLevelLightEngine engine,
+            int chunkX,
+            int chunkZ,
+            LongArrayList sectionStatus,
+            boolean[] emptyFlags,
+            LongArrayList positions
+    ) {
+        long[] sections = sectionStatus.toLongArray();
+        boolean[] empty = emptyFlags.clone();
+        long[] toCheck = positions.toLongArray();
+        // On the server thread, where the game itself tells the light engine of changes.
+        level.getServer().execute(() -> {
+            for (int i = 0; i < sections.length; i++) {
+                engine.updateSectionStatus(SectionPos.of(sections[i]), empty[i]);
+            }
+            if (toCheck.length == 0) {
+                return;
+            }
+            if (toCheck.length <= STARLIGHT_RELIGHT_ABOVE) {
+                BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+                for (long packed : toCheck) {
+                    engine.checkBlock(pos.set(packed));
+                }
+                return;
+            }
+            Consumer<ChunkPos> relit = done ->
+                    NeoForgePlatformAdapter.sendChunk(new IntPair(done.x, done.z), level, done.x, done.z);
+            IntConsumer finished = count -> {
+            };
+            try {
+                int ignored = (int) STARLIGHT_RELIGHT.invoke(engine, (Collection<ChunkPos>) List.of(new ChunkPos(chunkX, chunkZ)), relit, finished);
+            } catch (Throwable e) {
+                throw new IllegalStateException("Starlight could not relight chunk " + chunkX + "," + chunkZ, e);
             }
         });
     }
