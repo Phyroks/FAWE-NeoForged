@@ -298,6 +298,8 @@ public class NeoForgeWorldEdit {
             throw new IllegalStateException(e);
         }
         com.fastasyncworldedit.core.Fawe.setupInjector();
+        com.sk89q.worldedit.extent.transform.BlockTransformExtent.setPlatformTransformer(
+            new com.fastasyncworldedit.neoforge.NeoForgeBlockTransformer(server.registryAccess()));
     }
 
     @SubscribeEvent

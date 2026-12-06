@@ -109,6 +109,40 @@ public class BlockTransformExtent extends ResettableExtent {
             WEST, PropertyKey.WEST
     );
 
+    /**
+     * Lets a platform transform blocks with the blocks' own rotate/mirror logic, e.g. modded blocks whose properties
+     * FAWE's name based logic does not understand (corner shapes, per part booleans, per part block entity data).
+     */
+    public interface PlatformBlockTransformer {
+
+        /**
+         * Whether blocks of the given type are transformed by {@link #transform}; their whole state may change then.
+         */
+        boolean handles(BlockType type);
+
+        /**
+         * Transform a state, or return {@code null} to use FAWE's own logic.
+         */
+        @Nullable
+        BlockState transform(BlockState state, Transform transform);
+
+        /**
+         * Transform the block entity data of a block, or return {@code null} to keep it.
+         *
+         * @param original    the state before the transform
+         * @param transformed the state after the transform
+         */
+        @Nullable
+        LinCompoundTag transformNbt(BlockState original, BlockState transformed, LinCompoundTag tag, Transform transform);
+
+    }
+
+    private static volatile PlatformBlockTransformer platformTransformer;
+
+    public static void setPlatformTransformer(@Nullable PlatformBlockTransformer transformer) {
+        platformTransformer = transformer;
+    }
+
     private final int[] ALL = new int[0];
     private Transform transform;
     private Transform transformInverse;
@@ -400,7 +434,16 @@ public class BlockTransformExtent extends ResettableExtent {
         return (values.contains("top") || values.contains("left"));
     }
 
-    private static BaseBlock transformBaseBlockNBT(BlockState transformed, @Nonnull LinCompoundTag tag, Transform transform) {
+    private static BaseBlock transformBaseBlockNBT(
+            BlockState original, BlockState transformed, @Nonnull LinCompoundTag tag, Transform transform
+    ) {
+        PlatformBlockTransformer platform = platformTransformer;
+        if (platform != null && platform.handles(original.getBlockType())) {
+            LinCompoundTag platformTag = platform.transformNbt(original, transformed, tag, transform);
+            if (platformTag != null) {
+                tag = platformTag;
+            }
+        }
         Map<String, LinTag<?>> value = tag.value();
         if (value.get("Rot") instanceof LinNumberTag<?> rotTag) {
             int rot = rotTag.value().intValue();
@@ -433,6 +476,13 @@ public class BlockTransformExtent extends ResettableExtent {
         int newMaskedId = state.getInternalId();
 
         BlockType type = state.getBlockType();
+        PlatformBlockTransformer platform = platformTransformer;
+        if (platform != null && platform.handles(type)) {
+            BlockState transformed = platform.transform(state, transform);
+            if (transformed != null) {
+                return transformed.getInternalId();
+            }
+        }
         // Rotate North, East, South, West
         if (type.hasProperty(PropertyKey.NORTH) && type.hasProperty(PropertyKey.EAST) && type.hasProperty(PropertyKey.SOUTH) && type
                 .hasProperty(PropertyKey.WEST)) {
@@ -484,8 +534,11 @@ public class BlockTransformExtent extends ResettableExtent {
             BLOCK_TRANSFORM_INVERSE[i] = ALL;
             BlockType type = BlockTypes.get(i);
             int bitMask = 0;
+            PlatformBlockTransformer platform = platformTransformer;
+            // The platform may change any property of the blocks it handles
+            boolean allProperties = platform != null && platform.handles(type);
             for (AbstractProperty<?> property : (Collection<AbstractProperty>) (Collection) type.getProperties()) {
-                if (isDirectional(property)) {
+                if (allProperties || isDirectional(property)) {
                     BLOCK_TRANSFORM[i] = null;
                     BLOCK_TRANSFORM_INVERSE[i] = null;
                     bitMask |= property.getBitMask();
@@ -574,7 +627,7 @@ public class BlockTransformExtent extends ResettableExtent {
         BlockState transformed = BlockState.getFromInternalId(transformedId);
         boolean baseBlock = block instanceof BaseBlock;
         if (baseBlock && block.getNbt() != null) {
-            return (B) transformBaseBlockNBT(transformed, block.getNbt(), transform);
+            return (B) transformBaseBlockNBT(state, transformed, block.getNbt(), transform);
         }
         return (B) (baseBlock? transformed.toBaseBlock() : transformed);
         //FAWE end
@@ -609,7 +662,7 @@ public class BlockTransformExtent extends ResettableExtent {
     public final BaseBlock transform(BlockStateHolder<BaseBlock> block) {
         BlockState transformed = transform(block.toImmutableState());
         if (block.getNbt() != null) {
-            return transformBaseBlockNBT(transformed, block.getNbt(), transform);
+            return transformBaseBlockNBT(block.toImmutableState(), transformed, block.getNbt(), transform);
         }
         return transformed.toBaseBlock();
     }
@@ -617,7 +670,7 @@ public class BlockTransformExtent extends ResettableExtent {
     protected final BlockStateHolder transformInverse(BlockStateHolder block) {
         BlockState transformed = transformInverse(block.toImmutableState());
         if (block.getNbt() != null) {
-            return transformBaseBlockNBT(transformed, block.getNbt(), transformInverse);
+            return transformBaseBlockNBT(block.toImmutableState(), transformed, block.getNbt(), transformInverse);
         }
         return transformed;
     }
