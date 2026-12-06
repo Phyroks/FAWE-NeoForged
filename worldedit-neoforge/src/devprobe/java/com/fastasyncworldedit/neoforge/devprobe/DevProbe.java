@@ -99,6 +99,11 @@ public final class DevProbe {
                             result -> LOGGER.info("faweprobe {}", result));
                     return 1;
                 }))
+                .then(Commands.literal("fliptest").executes(ctx -> {
+                    FlipTest.run(ctx.getSource().getServer().overworld(),
+                            result -> LOGGER.info("faweprobe {}", result));
+                    return 1;
+                }))
                 .then(Commands.literal("stresscheck").executes(ctx -> {
                     String result = Stress.check(ctx.getSource().getServer().overworld());
                     ctx.getSource().sendSuccess(() -> Component.literal(result), false);
