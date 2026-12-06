@@ -9,6 +9,7 @@ import com.fastasyncworldedit.core.queue.IChunkGet;
 import com.fastasyncworldedit.core.util.MathMan;
 import com.fastasyncworldedit.core.util.ReflectionUtils;
 import com.fastasyncworldedit.core.util.TaskManager;
+import com.google.common.collect.MapMaker;
 import com.sk89q.worldedit.internal.util.LogManagerCompat;
 import com.sk89q.worldedit.world.biome.BiomeType;
 import com.sk89q.worldedit.world.biome.BiomeTypes;
@@ -47,6 +48,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
@@ -178,10 +180,21 @@ public final class NeoForgePlatformAdapter implements FAWEPlatformAdapterImpl {
     // Section locking (vanilla ThreadingDetector) - see DelegateSemaphore
     // ---------------------------------------------------------------------------------------------------------------
 
+    /**
+     * Locks of block containers without a {@link ThreadingDetector}: performance mods (e.g. Lithium's
+     * {@code chunk.no_locking}) remove it, so vanilla does not lock them at all. FAWE's own threads still need one
+     * shared lock per container. Weak keys compared by identity, so replaced containers drop out.
+     */
+    private static final Map<PalettedContainer<BlockState>, DelegateSemaphore> DETECTORLESS_LOCKS =
+            new MapMaker().weakKeys().makeMap();
+
     static DelegateSemaphore applyLock(LevelChunkSection section) {
         synchronized (section) {
             PalettedContainer<BlockState> blocks = section.getStates();
             ThreadingDetector detector = blocks.threadingDetector;
+            if (detector == null) {
+                return DETECTORLESS_LOCKS.computeIfAbsent(blocks, container -> new DelegateSemaphore(1, null));
+            }
             synchronized (detector) {
                 Semaphore currentLock = detector.lock;
                 if (currentLock instanceof DelegateSemaphore delegateSemaphore) {
