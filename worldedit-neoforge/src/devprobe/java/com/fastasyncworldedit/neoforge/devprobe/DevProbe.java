@@ -94,6 +94,11 @@ public final class DevProbe {
                     ctx.getSource().sendSuccess(() -> Component.literal("ok"), false);
                     return 1;
                 })))
+                .then(Commands.literal("nodetector").executes(ctx -> {
+                    NoDetectorTest.run(ctx.getSource().getServer().overworld(),
+                            result -> LOGGER.info("faweprobe {}", result));
+                    return 1;
+                }))
                 .then(Commands.literal("stresscheck").executes(ctx -> {
                     String result = Stress.check(ctx.getSource().getServer().overworld());
                     ctx.getSource().sendSuccess(() -> Component.literal(result), false);
