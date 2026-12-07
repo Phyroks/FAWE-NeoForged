@@ -1,5 +1,11 @@
-# 2.16.4-neoforge.5
+# 2.16.4-neoforge.6
 
+- `//flip` (left/right) no longer loses the material of Create: Copycats+ slabs and half layers: they got the block
+  state from before the flip and could not find the half their material was in.
+- Flipping up or down (`//flip up`, `//flip down`) now also uses Create's logic for Create and Copycats+ blocks, so
+  copycats keep their shape and their material per part.
+- Create's super glue is copied, pasted, moved and saved in schematics together with its blocks, also without `-e`.
+  Its glued box is now turned and flipped with the blocks instead of only being moved.
 - Works on servers with Moonrise: edits failed there with "Error performing chunk call" because Moonrise replaces
   Minecraft's light engine. FAWE now notices Moonrise and has its Starlight engine fix the light.
 
