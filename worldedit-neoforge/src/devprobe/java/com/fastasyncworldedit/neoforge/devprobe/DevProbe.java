@@ -45,8 +45,13 @@ public final class DevProbe {
 
     static final DeferredHolder<Block, MachineBlock> MACHINE = BLOCKS.register("machine",
             () -> new MachineBlock(BlockBehaviour.Properties.of().strength(1.0f)));
-    static final DeferredHolder<Block, CustomPropertyBlock> CUSTOM_PROPERTIES = BLOCKS.register("custom_properties",
-            () -> new CustomPropertyBlock(BlockBehaviour.Properties.of().strength(1.0f)));
+    static {
+        // Moonrise requires its own method in every Property; a property of a mod that lacks it breaks registration
+        if (!net.neoforged.fml.ModList.get().isLoaded("moonrise")) {
+            BLOCKS.register("custom_properties",
+                    () -> new CustomPropertyBlock(BlockBehaviour.Properties.of().strength(1.0f)));
+        }
+    }
     @SuppressWarnings("DataFlowIssue")
     static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MachineBlockEntity>> MACHINE_BE =
             BLOCK_ENTITIES.register("machine",
@@ -101,6 +106,23 @@ public final class DevProbe {
                 }))
                 .then(Commands.literal("fliptest").executes(ctx -> {
                     FlipTest.run(ctx.getSource().getServer().overworld(),
+                            result -> LOGGER.info("faweprobe {}", result));
+                    return 1;
+                }))
+                .then(Commands.literal("gluetest").executes(ctx -> {
+                    GlueTest.run(ctx.getSource().getServer().overworld(),
+                            result -> LOGGER.info("faweprobe {}", result));
+                    return 1;
+                }))
+                .then(Commands.literal("undotest").then(Commands.argument("size", IntegerArgumentType.integer(1, 1000))
+                        .executes(ctx -> {
+                            UndoTest.run(ctx.getSource().getServer().overworld(),
+                                    IntegerArgumentType.getInteger(ctx, "size"),
+                                    result -> LOGGER.info("faweprobe {}", result));
+                            return 1;
+                        })))
+                .then(Commands.literal("copycatundo").executes(ctx -> {
+                    CopycatUndoTest.run(ctx.getSource().getServer().overworld(),
                             result -> LOGGER.info("faweprobe {}", result));
                     return 1;
                 }))

@@ -47,7 +47,9 @@ import org.enginehub.linbus.tree.LinTag;
 import org.enginehub.linbus.tree.LinStringTag;
 import org.enginehub.linbus.tree.LinTagType;
 
+import javax.annotation.Nullable;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 import static com.google.common.base.Preconditions.checkNotNull;
 
@@ -65,6 +67,75 @@ public class ExtentEntityCopy implements EntityFunction {
     private boolean removing;
 
     //FAWE start
+
+    /**
+     * Lets a platform handle entities of mods that belong to the blocks around them, e.g. Create's super glue, which
+     * stores the box it glues relative to its position.
+     */
+    public interface PlatformEntityTransformer {
+
+        /**
+         * Whether the platform knows entities that belong to blocks at all. If not, nothing is looked up for them.
+         */
+        boolean hasBlockEntities();
+
+        /**
+         * Whether the entity belongs to the blocks around it: it is copied and pasted with them, even if entities
+         * are not.
+         */
+        boolean belongsToBlocks(BaseEntity entity);
+
+        /**
+         * Transforms an entity with the platform's own logic.
+         *
+         * @param entity        the entity
+         * @param position      its position in the source
+         * @param toDestination maps a position in the source to the one in the destination
+         * @return the transformed entity and its new position, or {@code null} to transform it as usual
+         */
+        @Nullable
+        TransformedEntity transform(BaseEntity entity, Vector3 position, UnaryOperator<Vector3> toDestination);
+
+    }
+
+    /**
+     * An entity transformed by a {@link PlatformEntityTransformer}.
+     */
+    public record TransformedEntity(BaseEntity entity, Vector3 position) {
+
+    }
+
+    private static volatile PlatformEntityTransformer platformTransformer;
+
+    public static void setPlatformTransformer(@Nullable PlatformEntityTransformer transformer) {
+        platformTransformer = transformer;
+    }
+
+    @Nullable
+    public static PlatformEntityTransformer getPlatformTransformer() {
+        return platformTransformer;
+    }
+
+    /**
+     * Whether an entity is copied: all of them if entities are copied, otherwise those that belong to the blocks.
+     */
+    public static boolean isCopied(Entity entity, boolean copyingEntities) {
+        if (copyingEntities) {
+            return true;
+        }
+        PlatformEntityTransformer platform = platformTransformer;
+        BaseEntity state = entity.getState();
+        return platform != null && state != null && platform.belongsToBlocks(state);
+    }
+
+    /**
+     * Whether entities have to be looked up when copying: always if entities are copied, otherwise only if the
+     * platform knows entities that belong to blocks.
+     */
+    public static boolean needsEntities(boolean copyingEntities) {
+        PlatformEntityTransformer platform = platformTransformer;
+        return copyingEntities || platform != null && platform.hasBlockEntities();
+    }
 
     /**
      * Create a new instance.
@@ -180,8 +251,21 @@ public class ExtentEntityCopy implements EntityFunction {
                     : transform.apply(location.getDirection()).subtract(transform.apply(Vector3.ZERO)).normalize();
             newLocation = new Location(destination, newPosition.add(to.round().add(0.5, 0.5, 0.5)), newDirection);
 
-            // Some entities store their position data in NBT
-            state = transformNbtData(state);
+            //FAWE start - platform logic for entities of mods
+            PlatformEntityTransformer platform = platformTransformer;
+            TransformedEntity transformed = platform == null ? null : platform.transform(
+                    state,
+                    entity.getLocation().toVector(),
+                    position -> transform.apply(position.subtract(pivot)).add(to.round().add(0.5, 0.5, 0.5))
+            );
+            if (transformed != null) {
+                newLocation = new Location(destination, transformed.position(), newDirection);
+                state = transformed.entity();
+            } else {
+                // Some entities store their position data in NBT
+                state = transformNbtData(state);
+            }
+            //FAWE end
 
             boolean success = destination.createEntity(newLocation, state) != null;
 

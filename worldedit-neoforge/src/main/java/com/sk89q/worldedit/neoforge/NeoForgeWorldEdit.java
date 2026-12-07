@@ -300,6 +300,10 @@ public class NeoForgeWorldEdit {
         com.fastasyncworldedit.core.Fawe.setupInjector();
         com.sk89q.worldedit.extent.transform.BlockTransformExtent.setPlatformTransformer(
             new com.fastasyncworldedit.neoforge.NeoForgeBlockTransformer(server.registryAccess()));
+        if (net.neoforged.fml.ModList.get().isLoaded("create")) {
+            com.sk89q.worldedit.function.entity.ExtentEntityCopy.setPlatformTransformer(
+                new com.fastasyncworldedit.neoforge.SuperGlueTransformer());
+        }
     }
 
     @SubscribeEvent

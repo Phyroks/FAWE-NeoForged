@@ -2003,7 +2003,9 @@ public class EditSession extends PassthroughExtent implements AutoCloseable {
         copy.setSourceFunction(remove); // Remove
 
         copy.setCopyingEntities(moveEntities);
-        copy.setRemovingEntities(moveEntities);
+        //FAWE start - entities that belong to the blocks (e.g. Create's super glue) move with them, even without -e
+        copy.setRemovingEntities(true);
+        //FAWE end
         copy.setCopyingBiomes(copyBiomes);
         copy.setRepetitions(1);
         final Region allowedRegion;

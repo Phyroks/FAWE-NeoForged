@@ -40,6 +40,7 @@ import com.fastasyncworldedit.core.util.ExtentTraverser;
 import com.fastasyncworldedit.core.util.MaskTraverser;
 import com.fastasyncworldedit.core.util.ProcessorTraverser;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.Iterators;
 import com.google.common.collect.Lists;
 import com.sk89q.worldedit.WorldEditException;
 import com.sk89q.worldedit.entity.Entity;
@@ -426,7 +427,9 @@ public class ForwardExtentCopy implements Operation {
             blockCopy = new RegionVisitor(region, copy, preloader);
         }
 
-        Collection<Entity> entities = copyingEntities ? getEntities(source, region) : Collections.emptySet();
+        // Without entities still those that belong to the blocks, e.g. Create's super glue
+        Collection<Entity> entities = ExtentEntityCopy.needsEntities(copyingEntities)
+                ? getEntities(source, region) : Collections.emptySet();
 
         for (int i = 0; i < repetitions; i++) {
             Operations.completeBlindly(blockCopy);
@@ -445,7 +448,10 @@ public class ForwardExtentCopy implements Operation {
                     EntityProperties properties = entity.getFacet(EntityProperties.class);
                     return properties != null && !properties.isPasteable();
                 });
-                EntityVisitor entityVisitor = new EntityVisitor(entities.iterator(), entityCopy);
+                EntityVisitor entityVisitor = new EntityVisitor(
+                        Iterators.filter(entities.iterator(), entity -> ExtentEntityCopy.isCopied(entity, copyingEntities)),
+                        entityCopy
+                );
                 Operations.completeBlindly(entityVisitor);
                 affectedEntities += entityVisitor.getAffected();
             }

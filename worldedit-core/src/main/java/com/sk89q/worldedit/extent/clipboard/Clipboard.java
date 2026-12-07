@@ -36,6 +36,7 @@ import com.sk89q.worldedit.extent.Extent;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardWriter;
 import com.sk89q.worldedit.extent.transform.BlockTransformExtent;
+import com.sk89q.worldedit.function.entity.ExtentEntityCopy;
 import com.sk89q.worldedit.function.mask.ExistingBlockMask;
 import com.sk89q.worldedit.function.mask.Mask;
 import com.sk89q.worldedit.function.operation.ForwardExtentCopy;
@@ -422,11 +423,15 @@ public interface Clipboard extends Extent, Iterable<BlockVector3>, Closeable, Fl
         final int entityOffsetY = to.y() - origin.y();
         final int entityOffsetZ = to.z() - origin.z();
         // entities
-        if (pasteEntities) {
+        // without entities still those that belong to the blocks, e.g. Create's super glue
+        if (ExtentEntityCopy.needsEntities(pasteEntities)) {
             for (Entity entity : this.getEntities()) {
                 // skip players on pasting schematic
                 if (entity.getState() != null && entity.getState().getType().id()
                         .equals("minecraft:player")) {
+                    continue;
+                }
+                if (!ExtentEntityCopy.isCopied(entity, pasteEntities)) {
                     continue;
                 }
                 Location pos = entity.getLocation();
