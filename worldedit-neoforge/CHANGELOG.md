@@ -1,3 +1,11 @@
+# 2.16.4-neoforge.7
+
+- Fixed edits not showing up for players on servers with Moonrise: chunks beyond the simulation distance were not
+  sent again, so pastes looked cut off (e.g. a train without tracks and interior from some point on) and `//undo`
+  seemed to leave blocks behind, until rejoining.
+- Fixed `//copy` failing with "Cannot read field "sectionStorage" because "level.entityManager" is null" on servers
+  with Moonrise and Create, and pasting entities (e.g. super glue) on servers with Moonrise.
+
 # 2.16.4-neoforge.6
 
 - `//flip` (left/right) no longer loses the material of Create: Copycats+ slabs and half layers: they got the block
