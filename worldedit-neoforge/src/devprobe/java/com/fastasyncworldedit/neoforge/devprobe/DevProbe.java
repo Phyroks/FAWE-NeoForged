@@ -126,6 +126,18 @@ public final class DevProbe {
                             result -> LOGGER.info("faweprobe {}", result));
                     return 1;
                 }))
+                .then(Commands.literal("schemtest").then(Commands.argument("file",
+                        com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(ctx -> {
+                    SchemTest.run(ctx.getSource().getServer().overworld(),
+                            com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "file"),
+                            result -> LOGGER.info("faweprobe {}", result));
+                    return 1;
+                })))
+                .then(Commands.literal("entitycopy").executes(ctx -> {
+                    EntityCopyTest.run(ctx.getSource().getServer().overworld(),
+                            result -> LOGGER.info("faweprobe {}", result));
+                    return 1;
+                }))
                 .then(Commands.literal("stresscheck").executes(ctx -> {
                     String result = Stress.check(ctx.getSource().getServer().overworld());
                     ctx.getSource().sendSuccess(() -> Component.literal(result), false);

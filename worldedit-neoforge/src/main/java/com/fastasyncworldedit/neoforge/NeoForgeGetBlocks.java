@@ -903,7 +903,9 @@ public class NeoForgeGetBlocks extends CharGetBlocks {
             entity.absMoveTo(x, y, z, yaw, pitch);
             entity.setUUID(NbtUtils.uuid(nativeTag));
             boolean added;
-            if (!set.getSideEffectSet().shouldApply(SideEffect.ENTITY_EVENTS)) {
+            // Moonrise replaces the entity manager with its own entity lookup and leaves the field null; then the
+            // entity is added the usual way, events included
+            if (!set.getSideEffectSet().shouldApply(SideEffect.ENTITY_EVENTS) && nmsWorld.entityManager != null) {
                 // Bypass EntityJoinLevelEvent etc.
                 added = nmsWorld.entityManager.addNewEntityWithoutEvent(entity);
             } else {

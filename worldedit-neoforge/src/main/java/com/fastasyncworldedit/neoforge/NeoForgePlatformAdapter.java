@@ -17,6 +17,7 @@ import com.sk89q.worldedit.world.block.BlockTypesCache;
 import net.minecraft.core.Holder;
 import net.minecraft.core.IdMap;
 import net.minecraft.core.Registry;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.resources.ResourceKey;
@@ -40,7 +41,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
-import net.minecraft.world.level.entity.EntitySection;
+import net.minecraft.world.phys.AABB;
 import org.apache.logging.log4j.Logger;
 
 import javax.annotation.Nullable;
@@ -131,11 +132,20 @@ public final class NeoForgePlatformAdapter implements FAWEPlatformAdapterImpl {
 
     static List<Entity> getEntities(LevelChunk chunk) {
         ServerLevel level = (ServerLevel) chunk.getLevel();
+        // Through the level's entity getter, not its entityManager: Moonrise replaces the entity manager with its
+        // own entity lookup and leaves the field null
+        ChunkPos pos = chunk.getPos();
+        AABB box = new AABB(pos.getMinBlockX(), chunk.getMinBuildHeight(), pos.getMinBlockZ(),
+                pos.getMaxBlockX() + 1, chunk.getMaxBuildHeight(), pos.getMaxBlockZ() + 1);
         List<Entity> entities = new ArrayList<>();
-        level.entityManager.sectionStorage
-                .getExistingSectionsInChunk(chunk.getPos().toLong())
-                .flatMap(EntitySection::getEntities)
-                .forEach(entities::add);
+        level.getEntities().get(box, entity -> {
+            // Only those standing in the chunk: the box also finds entities of neighbouring chunks reaching into
+            // it, e.g. a long super glue
+            if (SectionPos.blockToSectionCoord(entity.getBlockX()) == pos.x
+                    && SectionPos.blockToSectionCoord(entity.getBlockZ()) == pos.z) {
+                entities.add(entity);
+            }
+        });
         return entities;
     }
 
@@ -148,7 +158,9 @@ public final class NeoForgePlatformAdapter implements FAWEPlatformAdapterImpl {
         if (chunkHolder == null) {
             return;
         }
-        LevelChunk levelChunk = chunkHolder.getTickingChunk();
+        // Any loaded chunk, not only ticking ones, like on Paper: with Moonrise players get chunks beyond the
+        // simulation distance that do not tick, and would otherwise keep the old blocks of such chunks
+        LevelChunk levelChunk = nmsWorld.getChunkSource().getChunkNow(chunkX, chunkZ);
         if (levelChunk == null) {
             return;
         }
